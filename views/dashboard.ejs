@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Dashboard | Sistema de Actividades UCSC</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* =========================================
+   1. VARIABLES Y CONFIGURACIÓN BASE
+   ========================================= */
+:root {
+    --rojo-ucsc: #D12421;
+    --verde-oscuro: #2e7d32;
+    --verde-claro-fondo: #e8f5e9;
+    --naranja-ucsc: #f57c00;
+    --fondo: #f4f4f4;
+    --blanco: #ffffff;
+    --gris-claro: #e0e0e0;
+    --texto-oscuro: #333333;
+    --texto-suave: #757575;
+}
+
+* {
+    font-family: 'Montserrat', sans-serif;
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+    height: 100vh;
+    overflow: hidden;
+    background-color: var(--fondo);
+}
+
+/* =========================================
+    2. ESTRUCTURA (LAYOUT)
+    ========================================= */
+.app-container {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+}
+
+.wrapper {
+    display: flex;
+    flex: 1;
+    overflow: hidden;
+}
+
+.header {
+    background: var(--blanco);
+    height: 80px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 40px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+    flex-shrink: 0;
+    z-index: 100;
+}
+
+/* =========================================
+    3. SIDEBAR Y FILTROS
+    ========================================= */
+.sidebar {
+    width: 320px;
+    background: var(--blanco);
+    padding: 30px 25px;
+    border-right: 1px solid var(--gris-claro);
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.filter-title {
+    font-weight: 700;
+    font-size: 0.85rem;
+    color: var(--rojo-ucsc);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-top: 10px;
+}
+
+.month-selector {
+    width: 100%;
+    padding: 12px;
+    border-radius: 6px;
+    border: 1px solid var(--gris-claro);
+    font-weight: bold;
+    background: #fafafa;
+    cursor: pointer;
+}
+
+/* Mini Calendario en Sidebar */
+.mini-calendar {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 4px;
+}
+
+.mini-calendar th {
+    font-size: 0.65rem;
+    color: #999;
+    padding-bottom: 10px;
+    text-align: center;
+}
+
+.mini-calendar td {
+    text-align: center;
+    padding: 7px 0;
+    font-size: 0.85rem;
+    width: 35px;
+}
+
+.mini-calendar td.hoy-circulo {
+    background-color: var(--verde-claro-fondo);
+    color: var(--verde-oscuro);
+    font-weight: bold;
+    border-radius: 50%;
+    border: 1px solid #81c784;
+}
+
+/* =========================================
+    4. CONTENIDO PRINCIPAL Y BÚSQUEDA
+    ========================================= */
+.main-content {
+    flex: 1;
+    padding: 40px;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+}
+
+.main-content-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 25px;
+}
+
+.page-title {
+    border-left: 5px solid var(--rojo-ucsc);
+    padding-left: 15px;
+    text-transform: uppercase;
+    font-size: 1.2rem;
+    font-weight: 700;
+    margin: 0;
+}
+
+/* Buscador Animado */
+.search-container {
+    position: relative;
+    display: flex;
+    align-items: center;
+    background: #fff;
+    border: 1px solid var(--gris-claro);
+    border-radius: 30px;
+    padding: 2px;
+    transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    width: 40px;
+    height: 40px;
+    overflow: hidden;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.05);
+}
+
+.search-container:hover,
+.search-container:focus-within {
+    width: 300px;
+    border-color: var(--rojo-ucsc);
+    box-shadow: 0 4px 10px rgba(209, 36, 33, 0.15);
+}
+
+.search-icon {
+    position: absolute;
+    left: 10px;
+    color: var(--rojo-ucsc);
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    z-index: 10;
+}
+
+#searchInput {
+    width: 100%;
+    border: none;
+    background: transparent;
+    outline: none;
+    padding: 8px 15px 8px 45px;
+    font-size: 0.9rem;
+    opacity: 0;
+    transition: opacity 0.3s;
+}
+
+.search-container:hover #searchInput,
+.search-container:focus-within #searchInput {
+    opacity: 1;
+}
+
+/* =========================================
+    5. TARJETAS DE ACTIVIDAD (CARDS)
+    ========================================= */
+.activities-list {
+    flex: 1;
+    overflow-y: auto;
+    padding-right: 15px;
+    display: flex;
+    flex-direction: column;
+}
+
+.activity-card {
+    background: var(--blanco);
+    border-radius: 10px;
+    border-left: 6px solid var(--rojo-ucsc);
+    padding: 12px 20px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.06);
+    display: grid;
+    grid-template-columns: 1fr 240px;
+    gap: 15px;
+    align-items: center;
+    cursor: pointer;
+    transition: 0.3s ease; /* Transición suave de color */
+    margin-bottom: 15px;
+}
+
+.activity-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+}
+
+/* Estados de las Tarjetas */
+.card-en-curso { 
+    border-left-color: var(--verde-oscuro) !important; order: 1; 
+}
+
+.card-proxima  { 
+    border-left-color: var(--naranja-ucsc) !important; order: 2; 
+}
+
+.card-futura   { 
+    order: 3; 
+}
+
+.card-pasada   { 
+    border-left-color: #999 !important; 
+    order: 100; 
+    opacity: 0.7; 
+}
+
+/* Detalles internos de la Card */
+.activity-title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: #212529;
+    margin: 2px 0;
+    line-height: 1.2;
+}
+
+.info-label {
+    font-weight: 700;
+    font-size: 0.65rem;
+    text-transform: uppercase;
+    color: #888;
+    display: block;
+    margin-bottom: 1px;
+}
+
+.data-info-container {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 15px;
+    background: #fcfcfc;
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid #f5f5f5;
+    margin-top: 8px;
+}
+
+.data-item {
+    font-size: 0.8rem;
+    color: #444;
+    white-space: nowrap;
+}
+
+.data-item strong {
+    color: #222;
+    display: block;
+}
+
+/* Caja de Recursos */
+.res-box {
+    padding: 12px;
+    border-radius: 8px;
+    border: 1px solid;
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    word-wrap: break-word;
+}
+
+.res-green { 
+    background-color: var(--verde-claro-fondo); 
+    border-color: #81c784; 
+    color: var(--verde-oscuro); 
+}
+
+.res-red   { 
+    background-color: #fff9f9; 
+    border-color: #ffdbdb; 
+    color: var(--rojo-ucsc); 
+}
+
+/* =========================================
+    6. MODALES Y FORMULARIOS
+    ========================================= */
+#modalCRUD {
+    display: none;
+    position: fixed;
+    z-index: 1050;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.8);
+}
+
+.modal-content {
+    background: white;
+    width: 95%;
+    max-width: 550px;
+    margin: 20px auto;
+    padding: 30px;
+    border-radius: 15px;
+    overflow-y: auto;
+    max-height: 95vh;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+
+.modal-content h2 {
+    color: var(--rojo-ucsc);
+    font-size: 1.6rem;
+    text-transform: uppercase;
+    margin-top: 0;
+    margin-bottom: 20px;
+    border-bottom: 2px solid var(--rojo-ucsc);
+    padding-bottom: 10px;
+}
+
+/* Elementos de Formulario */
+.info-label-modal {
+    font-weight: 700;
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    color: var(--texto-suave);
+    display: block;
+    margin-top: 15px;
+    margin-bottom: 5px;
+}
+
+.modal-content input,
+.modal-content textarea {
+    width: 100%;
+    padding: 12px;
+    border: 1px solid #ddd;
+    border-radius: 6px;
+    font-size: 1rem;
+    background: #fdfdfd;
+}
+
+.input-readonly {
+    background-color: #f5f5f5 !important;
+    color: #888 !important;
+    border: 1px dashed #ccc !important;
+    cursor: not-allowed;
+}
+
+.row-flex {
+    display: flex;
+    gap: 15px;
+    margin-bottom: 10px;
+}
+
+.col-flex {
+    flex: 1;
+}
+
+/* Botones en Formulario */
+.btn-update {
+    background: var(--rojo-ucsc);
+    color: white;
+    border: none;
+    padding: 15px;
+    width: 100%;
+    border-radius: 6px;
+    font-weight: bold;
+    font-size: 1rem;
+    cursor: pointer;
+    margin-top: 20px;
+}
+
+.btn-delete {
+    background: none;
+    border: 1px solid #dc3545;
+    color: #dc3545;
+    padding: 12px;
+    width: 100%;
+    border-radius: 6px;
+    margin-top: 10px;
+    cursor: pointer;
+    font-weight: bold;
+}
+
+/* =========================================
+    7. BOTONES FLOTANTES (FAB)
+    ========================================= */
+.floating-group {
+    position: fixed;
+    bottom: 40px;
+    right: 40px;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 15px;
+    z-index: 1100;
+}
+
+.btn-flotante {
+    color: white;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50px;
+    width: 60px;
+    height: 60px;
+    transition: 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    overflow: hidden;
+}
+
+.btn-flotante .texto-boton {
+    max-width: 0;
+    opacity: 0;
+    white-space: nowrap;
+    transition: 0.3s;
+    font-weight: bold;
+}
+
+.btn-flotante:hover {
+    width: 220px;
+}
+
+.btn-flotante:hover .texto-boton {
+    max-width: 160px;
+    opacity: 1;
+    margin-left: 10px;
+}
+
+/* Colores y Estados Específicos de Botones */
+#botonFlotante {
+    background-color: var(--rojo-ucsc);
+    box-shadow: 0 4px 15px rgba(209, 36, 33, 0.4);
+    order: 2;
+}
+
+#botonExportar {
+    background-color: var(--verde-oscuro);
+    box-shadow: 0 4px 15px rgba(46, 125, 50, 0.4);
+    opacity: 0;
+    transform: translateY(20px) scale(0);
+    pointer-events: none;
+    transition: all 0.3s ease;
+    order: 1;
+}
+
+.floating-group:hover #botonExportar {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+    pointer-events: auto;
+}
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <header class="header" id="headerPrincipal">
+            <a href="/dashboard"><img src="/img/logo.png" alt="UCSC" style="height: 50px;"></a>
+            <a href="/logout" style="color: var(--rojo-ucsc); font-weight: bold; text-decoration: none;">Cerrar Sesión</a>
+        </header>
+
+        <div class="wrapper">
+            <aside class="sidebar">
+                <div class="filter-title">Año Académico</div>
+                <select class="month-selector" id="yearSelector"></select>
+
+                <div class="filter-title">Mes de Visualización</div>
+                <select class="month-selector" id="monthSelector">
+                    <option value="all">Mostrar Todo el Año</option>
+                    <% ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"].forEach((m, i) => { %>
+                        <option value="<%= i %>"><%= m %></option>
+                    <% }) %>
+                </select>
+
+                <div class="filter-title">Calendario</div>
+                <table class="mini-calendar">
+                    <thead><tr><th>LU</th><th>MA</th><th>MI</th><th>JU</th><th>VI</th><th>SA</th><th>DO</th></tr></thead>
+                    <tbody id="calendarBody"></tbody>
+                </table>
+            </aside>
+
+            <main class="main-content">
+                <div class="main-content-header">
+                    <h1 class="page-title">Cronograma de Actividades</h1>
+                    <div class="search-container">
+                        <div class="search-icon">
+                            <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                        </div>
+                        <input type="text" id="searchInput" placeholder="Buscar actividad...">
+                    </div>
+                </div>
+
+                <div class="activities-list" id="activitiesContainer">
+                    <% 
+                        const mesesEspanol = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
+                        
+                        actividades.forEach(act => { 
+                            const fechaDB = new Date(act.fecha);
+                            const anioAct = fechaDB.getUTCFullYear();
+                            const mesAct = fechaDB.getUTCMonth();
+                            const fechaISO = fechaDB.toLocaleDateString('en-CA');
+                            const fechaVisual = `${fechaDB.getUTCDate().toString().padStart(2, '0')}-${mesesEspanol[mesAct]}`;
+                            const tieneRecursos = act.recursos_asociados && act.recursos_asociados.trim() !== '';
+                    %>
+                        <div class="activity-card" 
+                             data-month="<%= mesAct %>" 
+                             data-year="<%= anioAct %>"
+                             data-id="<%= act.id_actividad %>"
+                             data-fecha="<%= fechaISO %>"
+                             data-hora="<%= act.hora %>"
+                             data-horafin="<%= act.hora_fin || '23:59' %>"
+                             onclick='prepararModal("<%= Buffer.from(JSON.stringify(act)).toString("base64") %>", "<%= fechaISO %>")'>
+                            <div>
+                                <span style="font-size: 0.7rem; font-weight: bold; color: var(--rojo-ucsc); text-transform: uppercase;"><%= act.nombre_organizacion %></span>
+                                <div class="activity-title"><%= act.descripcion_actividad %></div>
+                                <div style="margin-top: 4px; color: #666; font-size: 0.8rem;">
+                                    <strong>Responsable:</strong> <%= act.responsable || 'No asignado' %> | 
+                                    <strong>Invitado:</strong> <%= act.autoridad_invitada || 'N/A' %>
+                                </div>
+                                <div class="data-info-container">
+                                    <div class="data-item"><span class="info-label">Fecha</span><strong><%= fechaVisual %></strong></div>
+                                    <div class="data-item"><span class="info-label">Horario</span><strong><%= act.hora || 'PD' %> <%= act.hora_fin ? '- ' + act.hora_fin : '' %></strong></div>
+                                    <div class="data-item"><span class="info-label">Lugar</span><strong><%= act.lugar_espacio %></strong></div>
+                                    <div class="data-item"><span class="info-label">Capacidad</span><strong><%= act.capacidad %></strong></div>
+                                </div>
+                            </div>
+                            <div class="res-box <%= tieneRecursos ? 'res-green' : 'res-red' %>">
+                                <span class="info-label" style="color: inherit;">Recursos:</span>
+                                <div style="font-size: 0.8rem; font-weight: 500;"><%= tieneRecursos ? act.recursos_asociados : 'Sin requerimientos.' %></div>
+                            </div>
+                        </div>
+                    <% }) %>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <div id="modalCRUD">
+        <div class="modal-content">
+            <h2>Gestionar Actividad</h2>
+            <form action="/actualizar" method="POST" id="formCRUD">
+                <input type="hidden" name="id_actividad" id="edit_id">
+                <label class="info-label-modal">Creado por</label>
+                <input type="text" id="edit_rut" class="input-readonly" readonly>
+                <label class="info-label-modal">Responsable de la Actividad</label>
+                <input type="text" name="responsable" id="edit_responsable" required maxlength="100">
+                <label class="info-label-modal">Organización Responsable</label>
+                <input type="text" name="nombre_organizacion" id="edit_org" required maxlength="100">
+                <label class="info-label-modal">Nombre de la Actividad</label>
+                <input type="text" name="descripcion_actividad" id="edit_desc" required maxlength="100">
+                <div class="row-flex">
+                    <div class="col-flex"><label class="info-label-modal">Fecha</label><input type="date" name="fecha" id="edit_fecha" required></div>
+                    <div class="col-flex"><label class="info-label-modal">H. Inicio</label><input type="text" name="hora" id="edit_hora" class="input-hora" required maxlength="5" placeholder="00:00"></div>
+                    <div class="col-flex"><label class="info-label-modal">H. Fin</label><input type="text" name="hora_fin" id="edit_hora_fin" class="input-hora" maxlength="5" placeholder="00:00"></div>
+                </div>
+                <div class="row-flex">
+                    <div class="col-flex" style="flex: 2;"><label class="info-label-modal">Lugar</label><input type="text" name="lugar_espacio" id="edit_lugar" required maxlength="100"></div>
+                    <div class="col-flex"><label class="info-label-modal">Capacidad</label><input type="number" name="capacidad" id="edit_capacidad" required min="1"></div>
+                </div>
+                <label class="info-label-modal">Autoridad Invitada</label>
+                <input type="text" name="autoridad_invitada" id="edit_invitado" maxlength="100">
+                
+                <label class="info-label-modal">Recursos Asociados</label>
+                <input type="text" name="recursos_asociados" id="edit_recursos" maxlength="255">
+                <button type="submit" class="btn-update">GUARDAR CAMBIOS</button>
+                <button type="button" class="btn-delete" onclick="eliminarActividad()">ELIMINAR ACTIVIDAD</button>
+                <button type="button" onclick="cerrarModal()" style="background:none; border:none; width:100%; margin-top:15px; color:#999; cursor:pointer;">Cerrar ventana</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="floating-group" id="grupoBotones">
+        <a href="javascript:void(0)" class="btn-flotante" id="botonExportar" title="Descargar Excel" onclick="exportarVisibles()">
+            <svg viewBox="0 0 24 24" width="24" height="24" stroke="white" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
+            <span class="texto-boton">Exportar Excel</span>
+        </a>
+        <a href="/crear-actividad" class="btn-flotante" id="botonFlotante">
+            <span style="font-size:30px">+</span><span class="texto-boton">Agregar Actividad</span>
+        </a>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+        // --- FUNCIÓN DE ACTUALIZACIÓN EN TIEMPO REAL ---
+        function actualizarEstadosEnTiempoReal() {
+            const ahora = new Date();
+            const hoyISO = ahora.toLocaleDateString('en-CA');
+            const ahoraStr = ahora.getHours().toString().padStart(2, '0') + ":" + ahora.getMinutes().toString().padStart(2, '0');
+
+            document.querySelectorAll('.activity-card').forEach(card => {
+                const { fecha, hora, horafin } = card.dataset;
+                let nuevoEstado = 'card-futura';
+
+                if (fecha < hoyISO) {
+                    nuevoEstado = 'card-pasada';
+                } else if (fecha === hoyISO) {
+                    if (ahoraStr >= hora && ahoraStr <= horafin) {
+                        nuevoEstado = 'card-en-curso';
+                    } else if (ahoraStr < hora) {
+                        nuevoEstado = 'card-proxima';
+                    } else {
+                        nuevoEstado = 'card-pasada';
+                    }
+                }
+
+                // Solo actualizar si el estado cambió para no saturar el navegador
+                if (!card.classList.contains(nuevoEstado)) {
+                    card.classList.remove('card-en-curso', 'card-proxima', 'card-futura', 'card-pasada');
+                    card.classList.add(nuevoEstado);
+                }
+            });
+        }
+
+        // Ejecutar cada 30 segundos
+        setInterval(actualizarEstadosEnTiempoReal, 30000);
+
+        document.querySelectorAll('.input-hora').forEach(input => {
+            input.addEventListener('input', function(e) {
+                let v = e.target.value.replace(/\D/g, '');
+                if (v.length === 1 && parseInt(v) >= 3 && parseInt(v) <= 9) v = '0' + v;
+                if (v.length >= 2) {
+                    let hora = parseInt(v.substring(0, 2));
+                    if (hora > 23) v = v[0];
+                }
+                if (v.length === 3 && parseInt(v[2]) >= 6) v = v.substring(0, 2) + '0' + v[2];
+                if (v.length >= 2) v = v.substring(0, 2) + (v.length > 2 ? ':' + v.substring(2, 4) : '');
+                e.target.value = v;
+            });
+        });
+
+        const yearSelector = document.getElementById('yearSelector');
+        const monthSelector = document.getElementById('monthSelector');
+        const calendarBody = document.getElementById('calendarBody');
+        const searchInput = document.getElementById('searchInput');
+        const today = new Date();
+        let idSeleccionado = null;
+
+        const normalizarTexto = (texto) => texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+
+        function aplicarFiltros() {
+            const selAnio = yearSelector.value;
+            const selMes = monthSelector.value;
+            const term = normalizarTexto(searchInput.value);
+            generateCalendar(selMes, selAnio);
+            document.querySelectorAll('.activity-card').forEach(card => {
+                const text = normalizarTexto(card.innerText);
+                const mMatches = (selMes === 'all' || card.dataset.month === selMes);
+                const aMatches = (card.dataset.year === selAnio);
+                const searchMatches = text.includes(term);
+                card.style.display = (mMatches && aMatches && searchMatches) ? 'grid' : 'none';
+            });
+            // Al filtrar, también refrescamos los colores
+            actualizarEstadosEnTiempoReal();
+        }
+
+        async function exportarVisibles() {
+            const idsVisibles = [];
+            document.querySelectorAll('.activity-card').forEach(card => {
+                if (window.getComputedStyle(card).display !== 'none') {
+                    idsVisibles.push(card.dataset.id);
+                }
+            });
+
+            if (idsVisibles.length === 0) {
+                Swal.fire('Sin datos', 'No hay actividades visibles para exportar.', 'warning');
+                return;
+            }
+
+            const { value: nombreArchivo } = await Swal.fire({
+                title: 'Nombre del archivo',
+                input: 'text',
+                inputLabel: 'Ingresa un nombre para tu reporte de Excel',
+                inputValue: 'Reporte_Actividades_UCSC',
+                showCancelButton: true,
+                confirmButtonColor: '#2e7d32',
+                inputValidator: (value) => {
+                    if (!value) return '¡Debes escribir un nombre!';
+                }
+            });
+
+            if (nombreArchivo) {
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = '/exportar-excel';
+
+                const inputIds = document.createElement('input');
+                inputIds.type = 'hidden';
+                inputIds.name = 'ids';
+                inputIds.value = JSON.stringify(idsVisibles);
+                form.appendChild(inputIds);
+
+                const inputNombre = document.createElement('input');
+                inputNombre.type = 'hidden';
+                inputNombre.name = 'nombreArchivo';
+                inputNombre.value = nombreArchivo;
+                form.appendChild(inputNombre);
+
+                document.body.appendChild(form);
+                form.submit();
+                document.body.removeChild(form);
+            }
+        }
+
+        function generateCalendar(month, year) {
+            calendarBody.innerHTML = '';
+            const targetMonth = month === 'all' ? today.getMonth() : parseInt(month);
+            const targetYear = parseInt(year);
+            const firstDay = new Date(targetYear, targetMonth, 1).getDay();
+            const daysInMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
+            let startPos = (firstDay === 0) ? 6 : firstDay - 1;
+            let date = 1;
+            for (let i = 0; i < 6; i++) {
+                let row = document.createElement('tr');
+                for (let j = 0; j < 7; j++) {
+                    let cell = document.createElement('td');
+                    if (i === 0 && j < startPos) { row.appendChild(cell); } 
+                    else if (date > daysInMonth) { break; } 
+                    else {
+                        cell.textContent = date;
+                        if (date === today.getDate() && targetMonth === today.getMonth() && targetYear === today.getFullYear()) cell.classList.add('hoy-circulo');
+                        row.appendChild(cell);
+                        date++;
+                    }
+                }
+                calendarBody.appendChild(row);
+                if (date > daysInMonth) break;
+            }
+        }
+
+        function cargarAnios() {
+            const anioBase = today.getFullYear();
+            for (let i = anioBase - 1; i <= anioBase + 2; i++) {
+                let opt = new Option(i, i, i === anioBase, i === anioBase);
+                yearSelector.add(opt);
+            }
+        }
+
+        function prepararModal(base64Data, fechaISO) {
+            const binString = atob(base64Data);
+            const bytes = new Uint8Array(binString.length);
+            for (let i = 0; i < binString.length; i++) bytes[i] = binString.charCodeAt(i);
+            const act = JSON.parse(new TextDecoder().decode(bytes));
+            
+            idSeleccionado = act.id_actividad;
+            document.getElementById('edit_id').value = act.id_actividad;
+            document.getElementById('edit_rut').value = act.nombre_usuario || 'Desconocido'; 
+            document.getElementById('edit_responsable').value = act.responsable || '';
+            document.getElementById('edit_org').value = act.nombre_organizacion;
+            document.getElementById('edit_desc').value = act.descripcion_actividad;
+            document.getElementById('edit_fecha').value = fechaISO;
+            document.getElementById('edit_hora').value = act.hora || '';
+            document.getElementById('edit_hora_fin').value = act.hora_fin || '';
+            document.getElementById('edit_lugar').value = act.lugar_espacio;
+            document.getElementById('edit_capacidad').value = act.capacidad;
+            document.getElementById('edit_invitado').value = act.autoridad_invitada || '';
+            document.getElementById('edit_recursos').value = act.recursos_asociados || '';
+            document.getElementById('modalCRUD').style.display = 'block';
+        }
+
+        function cerrarModal() { document.getElementById('modalCRUD').style.display = 'none'; }
+        window.onclick = (e) => { if (e.target == document.getElementById('modalCRUD')) cerrarModal(); }
+        
+        function eliminarActividad() {
+            Swal.fire({ title: '¿Eliminar actividad?', icon: 'warning', showCancelButton: true, confirmButtonColor: '#D12421', confirmButtonText: 'Sí, eliminar' })
+            .then((result) => { if (result.isConfirmed) window.location.href = '/eliminar/' + idSeleccionado; });
+        }
+
+        function checkFullscreen() {
+            const header = document.getElementById('headerPrincipal');
+            const botones = document.getElementById('grupoBotones');
+            const isFullscreen = window.fullScreen || (window.innerWidth === screen.width && window.innerHeight === screen.height);
+            if (isFullscreen) {
+                header.style.display = 'none';
+                botones.style.display = 'none';
+            } else {
+                header.style.display = 'flex';
+                botones.style.display = 'flex';
+            }
+        }
+
+        window.addEventListener('resize', checkFullscreen);
+        document.addEventListener('fullscreenchange', checkFullscreen);
+        yearSelector.addEventListener('change', aplicarFiltros);
+        monthSelector.addEventListener('change', aplicarFiltros);
+        searchInput.addEventListener('input', aplicarFiltros);
+        cargarAnios();
+        monthSelector.value = today.getMonth();
+        aplicarFiltros();
+        // Ejecución inicial de colores
+        actualizarEstadosEnTiempoReal();
+    </script>
+</body>
+</html>

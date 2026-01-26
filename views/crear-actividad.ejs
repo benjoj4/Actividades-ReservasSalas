@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Nueva Actividad | UCSC</title>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* 1. Variables y Configuración Base */
+        :root { 
+            --rojo-ucsc: #D12421; 
+            --rojo-hover: #b01e1b;
+            --fondo: #f4f4f4; 
+            --blanco: #ffffff;
+            --gris-borde: #dddddd;
+            --texto-label: #555555;
+            --texto-suave: #888888;
+        }
+
+        * { 
+            font-family: 'Montserrat', sans-serif; 
+            box-sizing: border-box; 
+        }
+
+        body { 
+            background-color: var(--fondo); 
+            margin: 0; 
+            padding-top: 80px; 
+        }
+
+        /* 2. Estructura y Contenedores */
+        .header { 
+            background: var(--blanco); 
+            height: 80px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: space-between; 
+            padding: 0 40px; 
+            box-shadow: 0 2px 10px rgba(0,0,0,0.05); 
+            position: fixed; 
+            top: 0; 
+            width: 100%; 
+            z-index: 100; 
+        }
+
+        .container { 
+            max-width: 700px; 
+            margin: 20px auto; 
+            background: var(--blanco); 
+            padding: 30px; 
+            border-radius: 15px; 
+            box-shadow: 0 4px 20px rgba(0,0,0,0.1); 
+        }
+
+        .page-title { 
+            border-left: 5px solid var(--rojo-ucsc); 
+            padding-left: 15px; 
+            text-transform: uppercase; 
+            font-size: 1.2rem; 
+            font-weight: 700; 
+            margin-bottom: 25px; 
+        }
+
+        .row { 
+            display: flex; 
+            gap: 15px; 
+        }
+
+        .row > div { 
+            flex: 1; 
+        }
+
+        /* 3. Etiquetas y Validaciones Visuales */
+        label { 
+            font-weight: 700; 
+            font-size: 0.75rem; 
+            text-transform: uppercase; 
+            color: var(--texto-label); 
+            display: block; 
+            margin-top: 15px; 
+        }
+
+        .required-star { 
+            color: var(--rojo-ucsc); 
+            margin-left: 2px; 
+            font-size: 1rem; 
+        }
+
+        /* 4. Elementos de Formulario (Inputs/Textarea) */
+        .input-group { 
+            position: relative; 
+            width: 100%; 
+        }
+
+        input, textarea { 
+            width: 100%; 
+            padding: 12px; 
+            margin: 8px 0; 
+            border: 1px solid var(--gris-borde); 
+            border-radius: 5px; 
+            transition: border-color 0.2s;
+        }
+
+        textarea { 
+            resize: none; 
+        }
+
+        input:focus, textarea:focus { 
+            outline: none; 
+            border-color: var(--rojo-ucsc); 
+        }
+
+        .input-error { 
+            border-color: var(--rojo-ucsc) !important; 
+            background-color: #fff9f9; 
+        }
+
+        .char-counter { 
+            font-size: 10px; 
+            color: var(--texto-suave); 
+            text-align: right; 
+            display: block; 
+            margin-top: -5px; 
+            margin-bottom: 5px; 
+        }
+
+        .limit-reached { 
+            color: var(--rojo-ucsc); 
+            font-weight: bold; 
+        }
+
+        /* 5. Botones y Enlaces */
+        .btn-submit { 
+            background: var(--rojo-ucsc); 
+            color: var(--blanco); 
+            border: none; 
+            padding: 15px; 
+            width: 100%; 
+            border-radius: 5px; 
+            font-weight: bold; 
+            cursor: pointer; 
+            margin-top: 20px; 
+            font-size: 1rem; 
+            transition: 0.3s; 
+        }
+
+        .btn-submit:hover { 
+            background: var(--rojo-hover); 
+        }
+
+        .btn-back { 
+            display: block; 
+            text-align: center; 
+            margin-top: 15px; 
+            color: #666; 
+            text-decoration: none; 
+            font-size: 0.9rem; 
+        }
+    </style>
+</head>
+<body>
+    <header class="header">
+        <a href="/dashboard"><img src="/img/logo.png" alt="UCSC" style="height: 50px;"></a>
+    </header>
+
+    <div class="container">
+        <h1 class="page-title">Nueva Actividad</h1>
+        <form id="formActividad" action="/guardar-actividad" method="POST" novalidate>
+            
+            <label>Organización Responsable <span class="required-star">*</span></label>
+            <div class="input-group">
+                <input type="text" name="nombre_organizacion" placeholder="Cual es la Organización responsable..." maxlength="100" oninput="updateCounter(this)">
+                <span class="char-counter">0 / 100</span>
+            </div>
+
+            <label>Nombre de la Actividad <span class="required-star">*</span></label>
+            <div class="input-group">
+                <textarea name="descripcion_actividad" rows="1" placeholder="Cual es el nombre de la actividad..." maxlength="100" oninput="updateCounter(this)"></textarea>
+                <span class="char-counter">0 / 100</span>
+            </div>
+
+            <div class="row">
+                <div>
+                    <label>Fecha <span class="required-star">*</span></label>
+                    <input type="date" name="fecha" id="fecha_selector">
+                </div>
+                <div style="display: flex; gap: 10px; flex: 1.5;">
+                    <div style="flex: 1;">
+                        <label>Hora Inicio <span class="required-star">*</span></label>
+                        <input type="text" name="hora_inicio" placeholder="HH:MM" oninput="formatearHora(this)" onblur="completarCero(this)" maxlength="5">
+                    </div>
+                    <div style="flex: 1;">
+                        <label>Hora Fin <span class="required-star">*</span></label>
+                        <input type="text" name="hora_fin" placeholder="HH:MM" oninput="formatearHora(this)" onblur="completarCero(this)" maxlength="5">
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div>
+                    <label>Lugar <span class="required-star">*</span></label>
+                    <div class="input-group">
+                        <input type="text" name="lugar_espacio" placeholder="Donde Sera la Actividad..." maxlength="100" oninput="updateCounter(this)">
+                        <span class="char-counter">0 / 100</span>
+                    </div>
+                </div>
+                <div>
+                    <label>Capacidad <span class="required-star">*</span></label>
+                    <input type="number" id="cap" name="capacidad" placeholder="Ej: 50" min="1" value="1">
+                </div>
+            </div>
+
+            <label>Autoridad Invitada</label>
+            <div class="input-group">
+                <input type="text" name="autoridad_invitada" placeholder="Que Autoridad Fue Invitada..." maxlength="100" oninput="updateCounter(this)">
+                <span class="char-counter">0 / 100</span>
+            </div>
+
+            <label>Responsable de la actividad <span class="required-star">*</span></label>
+            <div class="input-group">
+                <input type="text" name="responsable" placeholder="Nombre de la persona a cargo..." maxlength="100" oninput="updateCounter(this)">
+                <span class="char-counter">0 / 100</span>
+            </div>
+
+            <label>Recursos Asociados (Económicos, Transporte, Espacios)</label>
+            <div class="input-group">
+                <textarea name="recursos_asociados" rows="2" placeholder="Que se Usara Para la Actividad..." maxlength="255" oninput="updateCounter(this)"></textarea>
+                <span class="char-counter">0 / 255</span>
+            </div>
+
+            <button type="submit" class="btn-submit">Publicar Actividad</button>
+            <a href="/dashboard" class="btn-back">Volver al Cronograma</a>
+        </form>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <script>
+        // Bloque de fecha
+        window.addEventListener('DOMContentLoaded', () => {
+            const fechaInput = document.getElementById('fecha_selector');
+            const anioActual = new Date().getFullYear();
+            fechaInput.min = `${anioActual}-01-01`;
+        });
+
+        // Contador de caracteres
+        function updateCounter(input) {
+            const counter = input.parentElement.querySelector('.char-counter');
+            if (counter) {
+                const currentLength = input.value.length;
+                const maxLength = input.getAttribute('maxlength');
+                counter.innerText = `${currentLength} / ${maxLength}`;
+                if (currentLength >= maxLength) counter.classList.add('limit-reached');
+                else counter.classList.remove('limit-reached');
+            }
+        }
+
+        // Formateo de hora
+        function formatearHora(input) {
+            let v = input.value.replace(/\D/g, ''); 
+            if (v.length === 1 && parseInt(v) > 2) v = "0" + v;
+            if (v.length >= 2) {
+                let horas = parseInt(v.slice(0, 2));
+                if (horas > 23) v = v.slice(0, 1); 
+            }
+            if (v.length === 3) {
+                let primerDigitoMinuto = parseInt(v.slice(2, 3));
+                if (primerDigitoMinuto > 5) v = v.slice(0, 2);
+            }
+            if (v.length > 2) input.value = v.slice(0, 2) + ":" + v.slice(2, 4);
+            else input.value = v;
+        }
+
+        function completarCero(input) {
+            let v = input.value.replace(/\D/g, '');
+            if (!v) return;
+            if (v.length === 1) input.value = "0" + v + ":00";
+            else if (v.length === 2) input.value = v + ":00";
+            else if (v.length === 3) input.value = v.slice(0, 2) + ":0" + v.slice(2, 3);
+        }
+
+        // Validacion y envio
+        const form = document.getElementById('formActividad');
+        form.addEventListener('submit', function(e) {
+            e.preventDefault(); 
+            const inputs = form.querySelectorAll('input, textarea');
+            inputs.forEach(input => input.classList.remove('input-error'));
+
+            const camposObligatorios = [
+                { id: 'nombre_organizacion', label: 'Organización Responsable' },
+                { id: 'descripcion_actividad', label: 'Nombre de la Actividad' },
+                { id: 'fecha', label: 'Fecha' },
+                { id: 'hora_inicio', label: 'Hora de Inicio' },
+                { id: 'hora_fin', label: 'Hora de Fin' },
+                { id: 'lugar_espacio', label: 'Lugar' },
+                { id: 'capacidad', label: 'Capacidad' },
+                { id: 'responsable', label: 'Responsable de la actividad' }
+            ];
+
+            let errores = [];
+            camposObligatorios.forEach(campo => {
+                const el = form.querySelector(`[name="${campo.id}"]`);
+                if (!el.value.trim()) {
+                    errores.push(campo.label);
+                    el.classList.add('input-error');
+                }
+            });
+
+            const hInicio = form.querySelector('[name="hora_inicio"]');
+            if (hInicio.value && hInicio.value.length < 5) {
+                errores.push('La Hora de Inicio debe estar completa (HH:MM)');
+                hInicio.classList.add('input-error');
+            }
+
+            const capInput = document.getElementById('cap');
+            if (capInput.value < 1) {
+                errores.push('La capacidad debe ser al menos 1');
+                capInput.classList.add('input-error');
+            }
+
+            if (errores.length > 0) {
+                Swal.fire({
+                    title: 'Campos pendientes',
+                    html: `<div style="text-align: left;"><ul style="color: #D12421; font-weight: bold;">
+                             ${errores.map(err => `<li>${err}</li>`).join('')}
+                           </ul></div>`,
+                    icon: 'error',
+                    confirmButtonColor: '#D12421'
+                });
+            } else {
+                form.submit();
+            }
+        });
+    </script>
+        <script>
+    // Bloque de inicio: Pop-up al cargar y configuración de fecha
+    window.addEventListener('DOMContentLoaded', () => {
+        // Mostrar el Pop-up de bienvenida/instrucciones
+        Swal.fire({
+            title: '¡Atención!',
+             html: '<p style="text-align: justify;"><%= mensaje %></p>',
+            icon: 'info',
+            confirmButtonText: 'Entendido',
+            confirmButtonColor: '#D12421',
+            allowOutsideClick: false 
+        });
+
+        // Configuración de límites de fecha
+        const fechaInput = document.getElementById('fecha_selector');
+        const anioActual = new Date().getFullYear();
+        fechaInput.min = `${anioActual}-01-01`;
+    });
+ 
+    </script>
+</body>
+</html>
