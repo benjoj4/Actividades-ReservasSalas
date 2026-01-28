@@ -306,4 +306,12 @@ app.get('/logout', (req, res) => {
     });
 });
 
+// Middleware para capturar el Error 404
+app.use((req, res, next) => {
+    res.status(404).render('404', { 
+        url: req.originalUrl 
+    });
+});
+
+
 app.listen(3000, () => console.log(`Servidor corriendo en http://localhost:3000`));

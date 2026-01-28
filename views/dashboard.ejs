@@ -5,9 +5,8 @@
     <title>Dashboard | Sistema de Actividades UCSC</title>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
     <style>
-        /* =========================================
-   1. VARIABLES Y CONFIGURACIÓN BASE
-   ========================================= */
+
+/* Variables y Confugyracion Base */
 :root {
     --rojo-ucsc: #D12421;
     --verde-oscuro: #2e7d32;
@@ -34,9 +33,7 @@ body {
     background-color: var(--fondo);
 }
 
-/* =========================================
-    2. ESTRUCTURA (LAYOUT)
-    ========================================= */
+/* Estrucutra */
 .app-container {
     display: flex;
     flex-direction: column;
@@ -61,9 +58,7 @@ body {
     z-index: 100;
 }
 
-/* =========================================
-    3. SIDEBAR Y FILTROS
-    ========================================= */
+/* Sidebar y Filtros */
 .sidebar {
     width: 320px;
     background: var(--blanco);
@@ -123,9 +118,7 @@ body {
     border: 1px solid #81c784;
 }
 
-/* =========================================
-    4. CONTENIDO PRINCIPAL Y BÚSQUEDA
-    ========================================= */
+/*  Contenido Principal y Busqueda */
 .main-content {
     flex: 1;
     padding: 40px;
@@ -199,9 +192,7 @@ body {
     opacity: 1;
 }
 
-/* =========================================
-    5. TARJETAS DE ACTIVIDAD (CARDS)
-    ========================================= */
+/* Tarjetas de Actividades */
 .activities-list {
     flex: 1;
     overflow-y: auto;
@@ -311,10 +302,8 @@ body {
     border-color: #ffdbdb; 
     color: var(--rojo-ucsc); 
 }
+/* MOdals y Formularios */
 
-/* =========================================
-    6. MODALES Y FORMULARIOS
-    ========================================= */
 #modalCRUD {
     display: none;
     position: fixed;
@@ -411,10 +400,8 @@ body {
     cursor: pointer;
     font-weight: bold;
 }
+ /* Botones Flotantes  */
 
-/* =========================================
-    7. BOTONES FLOTANTES (FAB)
-    ========================================= */
 .floating-group {
     position: fixed;
     bottom: 40px;
@@ -746,7 +733,8 @@ body {
                     else if (date > daysInMonth) { break; } 
                     else {
                         cell.textContent = date;
-                        if (date === today.getDate() && targetMonth === today.getMonth() && targetYear === today.getFullYear()) cell.classList.add('hoy-circulo');
+                        if (date === today.getDate() && targetMonth === today.getMonth() && 
+                        targetYear === today.getFullYear()) cell.classList.add('hoy-circulo');
                         row.appendChild(cell);
                         date++;
                     }
