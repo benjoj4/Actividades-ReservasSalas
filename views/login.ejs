@@ -8,11 +8,28 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
     <style>
-        body { font-family: 'Montserrat', sans-serif; background-color: #f4f4f4; height: 100vh; display: flex; align-items: center; justify-content: center; margin: 0; }
-        .login-wrapper { background: white; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.1); overflow: hidden; width: 90%; max-width: 450px; padding: 40px; }
-        .btn-danger { background-color: #D12421; border: none; font-weight: bold; }
-        .forgot-link { color: #666; font-size: 0.85rem; text-decoration: none; cursor: pointer; transition: 0.3s; }
-        .forgot-link:hover { color: #D12421; text-decoration: underline; }
+        body { font-family: "Montserrat", sans-serif; background: linear-gradient(135deg, #f7f8fa 0%, #eef1f4 100%); min-height: 100vh; display: flex; align-items: center; justify-content: center; margin: 0; }
+        .login-wrapper { background: white; border-radius: 18px; box-shadow: 0 18px 45px rgba(30,41,59,.12); width: 92%; max-width: 520px; padding: 32px; }
+        .btn-danger { background-color: #D12421; border: none; font-weight: 700; }
+        .portal-title { color: #1f2937; font-size: 1.25rem; font-weight: 700; margin: 8px 0 4px; }
+        .portal-subtitle { color: #7b8493; font-size: .82rem; margin-bottom: 20px; }
+        .portal-options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 18px; }
+        .portal-card { border: 2px solid #e5e7eb; border-radius: 13px; background: #fff; padding: 16px 10px; cursor: pointer; transition: .18s ease; color: #475569; }
+        .portal-card i { display: block; color: #D12421; font-size: 1.55rem; margin-bottom: 7px; }
+        .portal-card strong { display: block; font-size: .84rem; }
+        .portal-card span { display: block; font-size: .68rem; margin-top: 3px; color: #94a3b8; }
+        .portal-card.active { border-color: #D12421; background: #fff7f7; color: #9f1717; box-shadow: 0 6px 16px rgba(209,36,33,.10); }
+
+
+        .login-wrapper,
+.login-wrapper .site-title,
+.login-wrapper .form-label {
+    color: #8d8b8b;
+}
+.site-title {
+    font-weight: 600;
+    }
+    
 
         /* Estilos para el contenedor de contraseña y el ojo */
         .password-container {
@@ -34,24 +51,40 @@
 </head>
 <body>
     <div class="login-wrapper text-center">
-        <img src="/img/logo.png" alt="Logo" style="width: 150px;" class="mb-4">
-        
+        <img src="/img/logo.png" alt="Logo" style="width: 150px;" class="mb-3">
+        <h1 class="portal-title">Portal UCSC</h1>
+        <p class="portal-subtitle">Selecciona el sistema al que deseas acceder</p>
+
+        <div class="portal-options" role="radiogroup" aria-label="Sistema disponible">
+            <button type="button" class="portal-card active" data-system="actividades" role="radio" aria-checked="true">
+                <i class="bi bi-calendar-check"></i>
+                <strong>Sistema de Actividades</strong>
+                <span>Agenda y gestión de actividades</span>
+            </button>
+            <button type="button" class="portal-card" data-system="salas" role="radio" aria-checked="false">
+                <i class="bi bi-door-open"></i>
+                <strong>Reserva de Salas</strong>
+                <span>Calendario y aprobación de salas</span>
+            </button>
+        </div>
+
         <form action="/auth" method="POST">
+            <input type="hidden" name="system" id="selectedSystem" value="<%= typeof system !== 'undefined' ? system : 'actividades' %>">
             <div class="mb-3 text-start">
                 <label class="form-label small fw-bold">RUT</label>
-                <input type="text" name="user" class="form-control" placeholder="Ej: 11222333" required>
+                <input type="text" name="user" class="form-control" placeholder="Sin puntos, ni digito verificador" required>
             </div>
             <div class="mb-4 text-start">
-                <label class="form-label small fw-bold">CONTRASEÑA</label>
+                <label class="form-label small fw-bold">Contraseña</label>
                 <div class="password-container">
-                    <input type="password" name="pass" id="passwordInput" class="form-control" placeholder="••••••••" required>
+                    <input type="password" name="pass" id="passwordInput" class="form-control" placeholder="Contraseña" required>
                     <i class="bi bi-eye-slash toggle-password" id="togglePasswordIcon" onclick="togglePasswordVisibility()"></i>
                 </div>
             </div>
             <button type="submit" class="btn btn-danger w-100 py-2">INGRESAR</button>
         </form>
 
-        <div class="mt-3">
+            <div class="mt-3">
             <a onclick="solicitarRecuperacion()" class="forgot-link">¿Olvidaste tu contraseña?</a>
         </div>
     </div>
@@ -59,6 +92,27 @@
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     
     <script>
+        const systemCards = document.querySelectorAll('.portal-card');
+        const selectedSystem = document.getElementById('selectedSystem');
+
+        systemCards.forEach(card => {
+            card.addEventListener('click', () => {
+                systemCards.forEach(item => {
+                    item.classList.remove('active');
+                    item.setAttribute('aria-checked', 'false');
+                });
+                card.classList.add('active');
+                card.setAttribute('aria-checked', 'true');
+                selectedSystem.value = card.dataset.system;
+            });
+        });
+
+        systemCards.forEach(card => {
+            const active = card.dataset.system === selectedSystem.value;
+            card.classList.toggle('active', active);
+            card.setAttribute('aria-checked', active ? 'true' : 'false');
+        });
+
         // Función para cambiar visibilidad
         function togglePasswordVisibility() {
             const passwordInput = document.getElementById('passwordInput');
@@ -78,7 +132,7 @@
         function solicitarRecuperacion() {
             Swal.fire({
                 title: 'Recuperar Contraseña',
-                text: 'Ingresa tu RUT para enviarte un enlace de recuperación',
+                text: 'Ingresa tu RUT para enviarte tu contraseña actual por correo',
                 input: 'text',
                 inputPlaceholder: 'RUT sin puntos ni guión',
                 showCancelButton: true,

@@ -1,12 +1,14 @@
+require('dotenv').config();
 const XLSX = require('xlsx');
 const mysql = require('mysql2');
 
 // Conexión a tu base de datos
 const db = mysql.createConnection({
-    host: 'localhost',
-    user: 'root',
-    password: 'mish', 
-    database: 'Actividades'
+    host: process.env.DB_HOST || 'localhost',
+    socketPath: process.env.DB_SOCKET_PATH,
+    user: process.env.DB_USER || 'root',
+    password: process.env.DB_PASSWORD,
+    database: process.env.DB_NAME || 'Actividades'
 });
 
 // 1. Cargar el archivo Excel
@@ -24,9 +26,9 @@ try {
         // Extraemos y validamos que la actividad tenga nombre
         const actividad = row['Actividad'] ? String(row['Actividad']) : null;
         
-        // Si no hay actividad, nos saltamos esta fila
+        // Si no hay actividad, saltamos esta fila
         if (!actividad) {
-            console.log(`⚠️ Fila ${index + 2}: Saltada (Actividad vacía)`);
+            console.log(`⚠️ Fila ${index + 2}: saltada (actividad vacía)`);
             return;
         }
 

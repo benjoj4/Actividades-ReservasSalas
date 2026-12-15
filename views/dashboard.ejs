@@ -6,7 +6,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&display=swap" rel="stylesheet">
     <style>
 
-/* Variables y Confugyracion Base */
+/* Variables y Configuración base */
 :root {
     --rojo-ucsc: #D12421;
     --verde-oscuro: #2e7d32;
@@ -15,6 +15,7 @@
     --fondo: #f4f4f4;
     --blanco: #ffffff;
     --gris-claro: #e0e0e0;
+    --gris-borde: #d1d5db;
     --texto-oscuro: #333333;
     --texto-suave: #757575;
 }
@@ -33,7 +34,7 @@ body {
     background-color: var(--fondo);
 }
 
-/* Estrucutra */
+/* Estructura */
 .app-container {
     display: flex;
     flex-direction: column;
@@ -52,10 +53,47 @@ body {
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 15px;
     padding: 0 40px;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
     flex-shrink: 0;
     z-index: 100;
+}
+
+.header-user {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-left: auto;
+    color: var(--texto-oscuro);
+    font-size: 0.95rem;
+    font-weight: 600;
+}
+
+.header-user strong {
+    color: var(--rojo-ucsc);
+}
+
+/* Nuevos estilos para los botones de acción en el encabezado */
+.header-action {
+    border: 1px solid var(--gris-borde);
+    background: var(--blanco);
+    color: #475569;
+    text-decoration: none;
+    border-radius: 9px;
+    padding: 9px 11px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.header-action-primary {
+    color: var(--blanco);
+    border-color: var(--rojo-ucsc);
+    background: var(--rojo-ucsc);
+}
+
+.header-action-primary:hover {
+    background: #b01e1b;
 }
 
 /* Sidebar y Filtros */
@@ -466,13 +504,322 @@ body {
     transform: translateY(0) scale(1);
     pointer-events: auto;
 }
+
+/* Estilos del Calendario Actividades */
+.activity-calendar {
+    flex: 1;
+    min-height: 0;
+    background: var(--blanco);
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+    overflow: hidden;
+}
+
+.activity-calendar-toolbar {
+    min-height: 64px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid #e8edf3;
+    background: #fff;
+}
+
+.calendar-list-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.calendar-toggle,
+.calendar-secondary,
+.calendar-download {
+    height: 40px;
+    border: 1px solid #dfe5ec;
+    border-radius: 8px;
+    background: #fff;
+    color: #475569;
+    padding: 0 12px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.calendar-toggle.active {
+    background: var(--rojo-ucsc);
+    border-color: var(--rojo-ucsc);
+    color: #fff;
+}
+
+.calendar-view-buttons {
+    display: flex;
+    align-items: center;
+    gap: 3px;
+    padding: 3px;
+    border-radius: 8px;
+    background: #eef2f6;
+}
+
+.calendar-view-buttons button {
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: #64748b;
+    padding: 8px 11px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.calendar-view-buttons button.active {
+    background: #fff;
+    color: var(--rojo-ucsc);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.12);
+}
+
+.calendar-period {
+    display: flex;
+    align-items: center;
+    margin-left: 4px;
+    border: 1px solid #dfe5ec;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.calendar-period button {
+    width: 36px;
+    height: 38px;
+    border: none;
+    background: #fff;
+    color: #64748b;
+    font-size: 20px;
+    cursor: pointer;
+}
+
+.calendar-period button:hover {
+    background: #f4f6f8;
+}
+
+.calendar-period strong {
+    min-width: 170px;
+    text-align: center;
+    color: #1e293b;
+    font-size: 12px;
+}
+
+.activity-calendar-toolbar input {
+    height: 40px;
+    max-width: 150px;
+    border: 1px solid #dfe5ec;
+    border-radius: 8px;
+    background: #fff;
+    color: #475569;
+    padding: 0 9px;
+    font-size: 12px;
+}
+
+.calendar-download {
+    margin-left: auto;
+    border-color: var(--verde-oscuro);
+    background: var(--verde-oscuro);
+    color: #fff;
+}
+
+.activity-calendar-grid {
+    height: calc(100% - 64px);
+    min-height: 420px;
+    overflow: auto;
+    background: #fff;
+}
+
+.calendar-month-head,
+.calendar-month-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(115px, 1fr));
+}
+
+.calendar-month-head {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    background: #f8fafc;
+}
+
+.calendar-month-head div {
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-right: 1px solid #edf1f5;
+    border-bottom: 1px solid #dfe5ec;
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.calendar-month-day {
+    min-height: 125px;
+    max-height: 125px;
+    overflow: hidden;
+    border-right: 1px solid #edf1f5;
+    border-bottom: 1px solid #edf1f5;
+    background: #fff;
+    padding: 6px;
+}
+
+.calendar-month-day.outside {
+    background: #f8fafc;
+}
+
+.calendar-month-day.outside .calendar-day-number {
+    color: #b7c0cc;
+}
+
+.calendar-day-number {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 25px;
+    height: 25px;
+    margin-bottom: 4px;
+    border-radius: 50%;
+    color: #475569;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.calendar-day-number.today {
+    background: var(--rojo-ucsc);
+    color: #fff;
+}
+
+.calendar-event {
+    width: 100%;
+    min-height: 38px;
+    display: block;
+    margin-top: 4px;
+    border: none;
+    border-left: 3px solid var(--rojo-ucsc);
+    border-radius: 5px;
+    background: #fff1f2;
+    color: #7f1d1d;
+    text-align: left;
+    padding: 4px 6px;
+    cursor: pointer;
+    overflow: hidden;
+}
+
+.calendar-event:hover {
+    background: #ffe4e6;
+}
+
+.calendar-event strong {
+    display: block;
+    color: #b42318;
+    font-size: 8.5px;
+}
+
+.calendar-event span {
+    display: block;
+    margin-top: 1px;
+    font-size: 9.5px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.calendar-event small {
+    display: block;
+    margin-top: 1px;
+    color: #64748b;
+    font-size: 8px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.calendar-week-grid {
+    min-width: 850px;
+    display: grid;
+    grid-template-columns: 58px repeat(7, minmax(112px, 1fr));
+}
+
+.calendar-week-head {
+    height: 38px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-right: 1px solid #edf1f5;
+    border-bottom: 1px solid #dfe5ec;
+    background: #f8fafc;
+    color: #64748b;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.calendar-week-head.today {
+    color: var(--rojo-ucsc);
+    background: #fff6f6;
+}
+
+.calendar-hour {
+    height: 54px;
+    border-right: 1px solid #edf1f5;
+    border-bottom: 1px dashed #e2e8f0;
+    color: #94a3b8;
+    font-size: 9px;
+    text-align: right;
+    padding: 5px 6px 0 0;
+}
+
+.calendar-slot {
+    position: relative;
+    height: 54px;
+    border-right: 1px solid #edf1f5;
+    border-bottom: 1px dashed #e2e8f0;
+    background: #fff;
+}
+
+.calendar-week-event {
+    position: absolute;
+    left: 3px;
+    right: 3px;
+    z-index: 2;
+    margin: 3px 0;
+}
+
+.calendar-day-view {
+    min-width: 620px;
+}
+
+.calendar-day-row {
+    display: grid;
+    grid-template-columns: 58px 1fr;
+}
+
+.calendar-day-row .calendar-slot {
+    height: 54px;
+}
+
+.calendar-day-event {
+    min-height: 48px;
+    margin: 3px 5px;
+}
     </style>
 </head>
 <body>
     <div class="app-container">
         <header class="header" id="headerPrincipal">
             <a href="/dashboard"><img src="/img/logo.png" alt="UCSC" style="height: 50px;"></a>
-            <a href="/logout" style="color: var(--rojo-ucsc); font-weight: bold; text-decoration: none;">Cerrar Sesión</a>
+            <div class="header-user">
+                <span>Bienvenido/a, <strong><%= userName || userRut || 'Usuario' %></strong></span>
+                <a class="header-action" href="/portal">Portal</a>
+                <a class="header-action header-action-primary" href="/salas">Reserva de Salas</a>
+                <a class="header-action" href="/logout">Cerrar Sesión</a>
+            </div>
         </header>
 
         <div class="wrapper">
@@ -498,13 +845,35 @@ body {
             <main class="main-content">
                 <div class="main-content-header">
                     <h1 class="page-title">Cronograma de Actividades</h1>
-                    <div class="search-container">
-                        <div class="search-icon">
-                            <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                    <div class="calendar-list-actions">
+                        <button type="button" id="toggleCalendar" class="calendar-toggle">Calendario</button>
+                        <div class="search-container">
+                            <div class="search-icon">
+                                <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                            </div>
+                            <input type="text" id="searchInput" placeholder="Buscar actividad...">
                         </div>
-                        <input type="text" id="searchInput" placeholder="Buscar actividad...">
                     </div>
                 </div>
+
+                <section id="activityCalendar" class="activity-calendar" hidden>
+                    <div class="activity-calendar-toolbar">
+                        <div class="calendar-view-buttons" role="group" aria-label="Vista del calendario">
+                            <button type="button" data-calendar-view="day">Día</button>
+                            <button type="button" data-calendar-view="week">Semana</button>
+                            <button type="button" data-calendar-view="month" class="active">Mes</button>
+                        </div>
+                        <div class="calendar-period">
+                            <button type="button" id="calendarPrev" aria-label="Período anterior">‹</button>
+                            <strong id="calendarPeriodLabel"></strong>
+                            <button type="button" id="calendarNext" aria-label="Período siguiente">›</button>
+                        </div>
+                        <input type="date" id="calendarDate" aria-label="Seleccionar fecha">
+                        <button type="button" id="calendarToday" class="calendar-secondary">Hoy</button>
+                        <button type="button" id="downloadCalendar" class="calendar-download">Descargar imagen</button>
+                    </div>
+                    <div id="activityCalendarGrid" class="activity-calendar-grid"></div>
+                </section>
 
                 <div class="activities-list" id="activitiesContainer">
                     <% 
@@ -525,6 +894,7 @@ body {
                              data-fecha="<%= fechaISO %>"
                              data-hora="<%= act.hora %>"
                              data-horafin="<%= act.hora_fin || '23:59' %>"
+                             data-lugar="<%= act.lugar_espacio || '' %>"
                              onclick='prepararModal("<%= Buffer.from(JSON.stringify(act)).toString("base64") %>", "<%= fechaISO %>")'>
                             <div>
                                 <span style="font-size: 0.7rem; font-weight: bold; color: var(--rojo-ucsc); text-transform: uppercase;"><%= act.nombre_organizacion %></span>
@@ -570,16 +940,20 @@ body {
                     <div class="col-flex"><label class="info-label-modal">H. Fin</label><input type="text" name="hora_fin" id="edit_hora_fin" class="input-hora" maxlength="5" placeholder="00:00"></div>
                 </div>
                 <div class="row-flex">
-                    <div class="col-flex" style="flex: 2;"><label class="info-label-modal">Lugar</label><input type="text" name="lugar_espacio" id="edit_lugar" required maxlength="100"></div>
+                    <div class="col-flex" style="flex: 2;"><label class="info-label-modal">Lugar</label><select name="lugar_espacio" id="edit_lugar" required style="width:100%; padding:12px; border:1px solid #ddd; border-radius:5px; background:#fff;"></select></div>
                     <div class="col-flex"><label class="info-label-modal">Capacidad</label><input type="number" name="capacidad" id="edit_capacidad" required min="1"></div>
+                </div>
+                <div id="detalle_salida_terreno_modal_wrapper" style="display:none; margin-top:10px; padding:12px; border:1px solid #f0c36d; border-radius:8px; background:#fff7e6; color:#7a4a00;">
+                    <label class="info-label-modal" style="margin-top:0; color:#7a4a00;">Detalle de salida a terreno</label>
+                    <textarea id="detalle_salida_terreno_modal" name="detalle_salida_terreno" rows="2" maxlength="255" placeholder="Indica el lugar exacto, motivo y detalles de la salida a terreno..." style="width:100%; margin-top:8px; border:1px solid #f0c36d; background:#fff; border-radius:6px; resize:vertical;"></textarea>
                 </div>
                 <label class="info-label-modal">Autoridad Invitada</label>
                 <input type="text" name="autoridad_invitada" id="edit_invitado" maxlength="100">
                 
                 <label class="info-label-modal">Recursos Asociados</label>
                 <input type="text" name="recursos_asociados" id="edit_recursos" maxlength="255">
-                <button type="submit" class="btn-update">GUARDAR CAMBIOS</button>
-                <button type="button" class="btn-delete" onclick="eliminarActividad()">ELIMINAR ACTIVIDAD</button>
+                <button type="submit" class="btn-update">Guardar cambios</button>
+                <button type="button" class="btn-delete" onclick="eliminarActividad()">Eliminar actividad</button>
                 <button type="button" onclick="cerrarModal()" style="background:none; border:none; width:100%; margin-top:15px; color:#999; cursor:pointer;">Cerrar ventana</button>
             </form>
         </div>
@@ -590,12 +964,13 @@ body {
             <svg viewBox="0 0 24 24" width="24" height="24" stroke="white" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
             <span class="texto-boton">Exportar Excel</span>
         </a>
-        <a href="/crear-actividad" class="btn-flotante" id="botonFlotante">
-            <span style="font-size:30px">+</span><span class="texto-boton">Agregar Actividad</span>
+            <a href="/crear-actividad" class="btn-flotante" id="botonFlotante">
+            <span style="font-size:30px">+</span><span class="texto-boton">Agregar actividad</span>
         </a>
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
     <script>
         // --- FUNCIÓN DE ACTUALIZACIÓN EN TIEMPO REAL ---
         function actualizarEstadosEnTiempoReal() {
@@ -665,8 +1040,11 @@ body {
                 const searchMatches = text.includes(term);
                 card.style.display = (mMatches && aMatches && searchMatches) ? 'grid' : 'none';
             });
-            // Al filtrar, también refrescamos los colores
+            // Al filtrar, también refrescamos los colores y el calendario
             actualizarEstadosEnTiempoReal();
+            if (typeof renderActivityCalendar === 'function' && !document.getElementById('activityCalendar').hidden) {
+                renderActivityCalendar();
+            }
         }
 
         async function exportarVisibles() {
@@ -752,6 +1130,78 @@ body {
             }
         }
 
+        // Mismas salas que en crear-actividad.ejs
+        const SALAS = {
+            "101": 20, "103": 14, "104": 30, "105": 8, "106": 20, "107": 45, "108": 45, "109": 24,
+            "201": 40, "202": 20, "203": 50, "205": 31, "206": 28, "207": 22, "208": 29, "209": 30,
+            "210": 14, "211": 14, "212": 14,
+            "Auditorio": 40, "Laboratorio Comp 1": 32, "Laboratorio Comp": 25,
+            "Sala Reuniones": 10, "Biblioteca": 50
+        };
+        const SALA_LABELS = {
+            "101": "Sala 101",
+            "102": "Sala 102",
+            "103": "Sala 103",
+            "104": "Sala 104",
+            "105": "Sala 105",
+            "106": "Sala 106",
+            "107": "Sala 107",
+            "108": "Sala 108",
+            "109": "Sala 109",
+            "201": "Sala 201",
+            "202": "Sala 202",
+            "203": "Sala 203",
+            "204": "Sala 204",
+            "205": "Sala 205",
+            "206": "Sala 206",
+            "207": "Sala 207",
+            "208": "Sala 208",
+            "209": "Sala 209",
+            "210": "Taller Enfermeria 1 (210)",
+            "211": "Taller Enfermeria 2 (211)",
+            "212": "Taller Enfermeria 2 (212)",
+            "Auditorio": "Auditorio",
+            "Laboratorio Comp 1": "Laboratorio Comp 1",
+            "Laboratorio Comp": "Laboratorio Comp",
+            "Sala Reuniones": "Sala Reuniones",
+            "Biblioteca": "Biblioteca"
+        };
+
+        function extraerDetalleSalidaTerreno(recursos) {
+            if (!recursos) return '';
+            const match = String(recursos).match(/Salida a terreno:\s*(.*)$/i);
+            return match ? match[1].trim() : '';
+        }
+
+        function poblarLugares(seleccionado) {
+            const sel = document.getElementById('edit_lugar');
+            sel.innerHTML = '';
+            const nombres = [...Object.keys(SALAS), 'Salida a terreno'];
+            if (seleccionado && !nombres.includes(seleccionado)) nombres.unshift(seleccionado);
+            nombres.forEach(n => {
+                sel.add(new Option(SALA_LABELS[n] || n, n));
+            });
+            sel.value = seleccionado || '';
+            toggleDetalleSalidaTerrenoModal();
+        }
+
+        function toggleDetalleSalidaTerrenoModal() {
+            const lugarSeleccionado = document.getElementById('edit_lugar').value;
+            const wrapper = document.getElementById('detalle_salida_terreno_modal_wrapper');
+            const input = document.getElementById('detalle_salida_terreno_modal');
+            const mostrar = lugarSeleccionado === 'Salida a terreno';
+            wrapper.style.display = mostrar ? 'block' : 'none';
+            if (!mostrar) {
+                input.value = '';
+            }
+        }
+
+        document.getElementById('edit_lugar').addEventListener('change', (e) => {
+            const cap = SALAS[e.target.value];
+            if (cap) document.getElementById('edit_capacidad').value = cap;
+            toggleDetalleSalidaTerrenoModal();
+        });
+
         function prepararModal(base64Data, fechaISO) {
             const binString = atob(base64Data);
             const bytes = new Uint8Array(binString.length);
@@ -767,10 +1217,12 @@ body {
             document.getElementById('edit_fecha').value = fechaISO;
             document.getElementById('edit_hora').value = act.hora || '';
             document.getElementById('edit_hora_fin').value = act.hora_fin || '';
-            document.getElementById('edit_lugar').value = act.lugar_espacio;
+            const recursosBase = act.recursos_asociados ? String(act.recursos_asociados).replace(/\s*\|\s*Salida a terreno:\s*.*$/i, '').trim() : '';
+            document.getElementById('edit_recursos').value = recursosBase;
+            document.getElementById('detalle_salida_terreno_modal').value = extraerDetalleSalidaTerreno(act.recursos_asociados);
+            poblarLugares(act.lugar_espacio);
             document.getElementById('edit_capacidad').value = act.capacidad;
             document.getElementById('edit_invitado').value = act.autoridad_invitada || '';
-            document.getElementById('edit_recursos').value = act.recursos_asociados || '';
             document.getElementById('modalCRUD').style.display = 'block';
         }
 
@@ -805,6 +1257,257 @@ body {
         aplicarFiltros();
         // Ejecución inicial de colores
         actualizarEstadosEnTiempoReal();
+
+        // Verificación de disponibilidad al guardar cambios
+        document.getElementById('formCRUD').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const f = e.target;
+            const inicio = f.hora.value, fin = f.hora_fin.value;
+
+            if (inicio.length < 5 || (fin && (fin.length < 5 || fin <= inicio))) {
+                Swal.fire({ title: 'Horario inválido',
+                            text: 'Las horas deben estar completas (HH:MM) y la de fin debe ser posterior a la de inicio.',
+                            icon: 'error', confirmButtonColor: '#D12421' });
+                return;
+            }
+
+            const params = new URLSearchParams({
+                fecha: f.fecha.value, hora_inicio: inicio, hora_fin: fin,
+                lugar: f.lugar_espacio.value, excluirId: f.id_actividad.value
+            });
+
+            if (f.lugar_espacio.value === 'Salida a terreno' && !f.detalle_salida_terreno.value.trim()) {
+                Swal.fire({
+                    title: 'Detalle requerido',
+                    text: 'Debes indicar el detalle de la salida a terreno antes de guardar.',
+                    icon: 'warning',
+                    confirmButtonColor: '#D12421'
+                });
+                return;
+            }
+
+            try {
+                const r = await fetch('/api/verificar-conflicto?' + params);
+                const { conflicto } = await r.json();
+                if (conflicto) {
+                    Swal.fire({
+                        title: 'Espacio ocupado',
+                        html: `<b>${conflicto.descripcion_actividad}</b> (${conflicto.nombre_organizacion})<br>ya usa ese lugar de ${conflicto.hora} a ${conflicto.hora_fin || 'fin del día'}.`,
+                        icon: 'warning', confirmButtonColor: '#D12421'
+                    });
+                    return;
+                }
+            } catch (err) {
+                console.warn('No se pudo verificar el conflicto', err); // el servidor valida igualmente
+            }
+            f.submit();
+        });
+
+        // Error devuelto por el servidor (conflicto / horario inválido)
+        const errorServidor = <%- JSON.stringify(typeof error !== 'undefined' ? error : null) %>;
+        if (errorServidor) {
+            Swal.fire({ title: 'No se pudo guardar', text: errorServidor, icon: 'error', confirmButtonColor: '#D12421' });
+        }
+
+        // Funcionalidad del calendario interactivo
+        let calendarView = 'month';
+        let calendarDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+
+        const calendarNames = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+
+        function isoLocalDate(date) {
+            return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+        }
+
+        function startOfWeek(date) {
+            const result = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+            const day = result.getDay();
+            result.setDate(result.getDate() - (day === 0 ? 6 : day - 1));
+            return result;
+        }
+
+        function getCalendarActivities() {
+            const term = normalizarTexto(searchInput.value);
+            return [...document.querySelectorAll('.activity-card')].filter(card => {
+                if (term && !normalizarTexto(card.innerText).includes(term)) return false;
+                if (calendarView === 'month') {
+                    return card.dataset.year === String(calendarDate.getFullYear()) &&
+                           card.dataset.month === String(calendarDate.getMonth());
+                }
+                return true;
+            });
+        }
+
+        function makeCalendarEvent(card) {
+            const event = document.createElement('button');
+            event.type = 'button';
+            event.className = 'calendar-event';
+            const time = document.createElement('strong');
+            time.textContent = card.dataset.hora || 'PD';
+            const title = document.createElement('span');
+            title.textContent = card.querySelector('.activity-title')?.textContent || '';
+            const location = document.createElement('small');
+            location.textContent = card.dataset.lugar || '';
+            event.append(time, title, location);
+            event.addEventListener('click', () => card.click());
+            return event;
+        }
+
+        function renderMonthCalendar() {
+            const year = calendarDate.getFullYear();
+            const month = calendarDate.getMonth();
+            const first = new Date(year, month, 1);
+            const start = new Date(year, month, 1 - (first.getDay() === 0 ? 6 : first.getDay() - 1));
+            const grid = document.getElementById('activityCalendarGrid');
+            grid.innerHTML = `<div class="calendar-month-head"><div>Lun</div><div>Mar</div><div>Mié</div><div>Jue</div><div>Vie</div><div>Sáb</div><div>Dom</div></div>`;
+            const body = document.createElement('div');
+            body.className = 'calendar-month-grid';
+
+            for (let i = 0; i < 42; i++) {
+                const date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+                const iso = isoLocalDate(date);
+                const day = document.createElement('div');
+                day.className = 'calendar-month-day' + (date.getMonth() !== month ? ' outside' : '');
+                day.innerHTML = `<span class="calendar-day-number ${iso === isoLocalDate(today) ? 'today' : ''}">${date.getDate()}</span>`;
+
+                getCalendarActivities().filter(card => card.dataset.fecha === iso).forEach(card => day.appendChild(makeCalendarEvent(card)));
+                body.appendChild(day);
+            }
+            grid.appendChild(body);
+            document.getElementById('calendarPeriodLabel').textContent = `${calendarNames[month]} ${year}`;
+        }
+
+        function renderWeekCalendar() {
+            const weekStart = startOfWeek(calendarDate);
+            const weekEnd = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + 6);
+            const grid = document.getElementById('activityCalendarGrid');
+            grid.innerHTML = '';
+            const week = document.createElement('div');
+            week.className = 'calendar-week-grid';
+            week.appendChild(document.createElement('div'));
+
+            for (let i = 0; i < 7; i++) {
+                const date = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + i);
+                const head = document.createElement('div');
+                head.className = 'calendar-week-head' + (isoLocalDate(date) === isoLocalDate(today) ? ' today' : '');
+                head.textContent = `${['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'][date.getDay()]}, ${date.getDate()} ${calendarNames[date.getMonth()].slice(0,3)}`;
+                week.appendChild(head);
+            }
+
+            for (let hour = 8; hour <= 20; hour++) {
+                const time = document.createElement('div');
+                time.className = 'calendar-hour';
+                time.textContent = `${String(hour).padStart(2, '0')}:00`;
+                week.appendChild(time);
+                for (let i = 0; i < 7; i++) {
+                    const date = new Date(weekStart.getFullYear(), weekStart.getMonth(), weekStart.getDate() + i);
+                    const iso = isoLocalDate(date);
+                    const slot = document.createElement('div');
+                    slot.className = 'calendar-slot';
+                    getCalendarActivities().filter(card => card.dataset.fecha === iso && card.dataset.hora && card.dataset.hora.startsWith(`${String(hour).padStart(2, '0')}:`)).forEach(card => {
+                        const event = makeCalendarEvent(card);
+                        event.className += ' calendar-week-event';
+                        slot.appendChild(event);
+                    });
+                    week.appendChild(slot);
+                }
+            }
+            grid.appendChild(week);
+            document.getElementById('calendarPeriodLabel').textContent = `${weekStart.getDate()} ${calendarNames[weekStart.getMonth()].slice(0,3)} – ${weekEnd.getDate()} ${calendarNames[weekEnd.getMonth()].slice(0,3)} ${weekEnd.getFullYear()}`;
+        }
+
+        function renderDayCalendar() {
+            const grid = document.getElementById('activityCalendarGrid');
+            grid.innerHTML = '';
+            const day = document.createElement('div');
+            day.className = 'calendar-day-view';
+            const iso = isoLocalDate(calendarDate);
+
+            for (let hour = 8; hour <= 20; hour++) {
+                const row = document.createElement('div');
+                row.className = 'calendar-day-row';
+                row.innerHTML = `<div class="calendar-hour">${String(hour).padStart(2, '0')}:00</div><div class="calendar-slot"></div>`;
+                const slot = row.lastElementChild;
+                getCalendarActivities().filter(card => card.dataset.fecha === iso && card.dataset.hora && card.dataset.hora.startsWith(`${String(hour).padStart(2, '0')}:`)).forEach(card => {
+                    const event = makeCalendarEvent(card);
+                    event.className += ' calendar-day-event';
+                    slot.appendChild(event);
+                });
+                day.appendChild(row);
+            }
+            grid.appendChild(day);
+            document.getElementById('calendarPeriodLabel').textContent = `${calendarDate.getDate()} ${calendarNames[calendarDate.getMonth()]} ${calendarDate.getFullYear()}`;
+        }
+
+        function renderActivityCalendar() {
+            if (calendarView === 'month') renderMonthCalendar();
+            else if (calendarView === 'day') renderDayCalendar();
+            else renderWeekCalendar();
+        }
+
+        document.getElementById('toggleCalendar').addEventListener('click', function() {
+            const calendar = document.getElementById('activityCalendar');
+            const list = document.getElementById('activitiesContainer');
+            const open = calendar.hidden;
+            calendar.hidden = !open;
+            list.style.display = open ? 'none' : 'flex';
+            this.classList.toggle('active', open);
+            this.textContent = open ? 'Lista' : 'Calendario';
+            if (open) renderActivityCalendar();
+        });
+
+        document.querySelectorAll('[data-calendar-view]').forEach(button => {
+            button.addEventListener('click', function() {
+                calendarView = this.dataset.calendarView;
+                document.querySelectorAll('[data-calendar-view]').forEach(item => item.classList.remove('active'));
+                this.classList.add('active');
+                renderActivityCalendar();
+            });
+        });
+
+        document.getElementById('calendarPrev').addEventListener('click', () => {
+            if (calendarView === 'month') calendarDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth() - 1, 1);
+            else if (calendarView === 'week') calendarDate.setDate(calendarDate.getDate() - 7);
+            else calendarDate.setDate(calendarDate.getDate() - 1);
+            document.getElementById('calendarDate').value = isoLocalDate(calendarDate);
+            renderActivityCalendar();
+        });
+
+        document.getElementById('calendarNext').addEventListener('click', () => {
+            if (calendarView === 'month') calendarDate = new Date(calendarDate.getFullYear(), calendarDate.getMonth() + 1, 1);
+            else if (calendarView === 'week') calendarDate.setDate(calendarDate.getDate() + 7);
+            else calendarDate.setDate(calendarDate.getDate() + 1);
+            document.getElementById('calendarDate').value = isoLocalDate(calendarDate);
+            renderActivityCalendar();
+        });
+
+        document.getElementById('calendarToday').addEventListener('click', () => {
+            calendarDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+            document.getElementById('calendarDate').value = isoLocalDate(calendarDate);
+            renderActivityCalendar();
+        });
+
+        document.getElementById('calendarDate').addEventListener('change', function() {
+            if (!this.value) return;
+            const [year, month, day] = this.value.split('-').map(Number);
+            calendarDate = new Date(year, month - 1, day);
+            renderActivityCalendar();
+        });
+
+        document.getElementById('downloadCalendar').addEventListener('click', async function() {
+            if (!window.html2canvas) {
+                Swal.fire('No disponible', 'No se pudo cargar la herramienta de descarga.', 'error');
+                return;
+            }
+            const target = document.getElementById('activityCalendar');
+            const canvas = await window.html2canvas(target, { scale: 2, useCORS: true, backgroundColor: '#ffffff' });
+            const link = document.createElement('a');
+            link.download = `Calendario_Actividades_${isoLocalDate(calendarDate)}.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+        });
+
+        document.getElementById('calendarDate').value = isoLocalDate(calendarDate);
     </script>
 </body>
 </html>

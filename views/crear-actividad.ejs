@@ -166,15 +166,15 @@
         <h1 class="page-title">Nueva Actividad</h1>
         <form id="formActividad" action="/guardar-actividad" method="POST" novalidate>
             
-            <label>Organización Responsable <span class="required-star">*</span></label>
+            <label>Jefe de carrera / organizador <span class="required-star">*</span></label>
             <div class="input-group">
-                <input type="text" name="nombre_organizacion" placeholder="Cual es la Organización responsable..." maxlength="100" oninput="updateCounter(this)">
+                <input type="text" name="nombre_organizacion" placeholder="¿Cuál es la organización responsable...?" maxlength="100" oninput="updateCounter(this)">
                 <span class="char-counter">0 / 100</span>
             </div>
 
-            <label>Nombre de la Actividad <span class="required-star">*</span></label>
+            <label>Nombre de la actividad <span class="required-star">*</span></label>
             <div class="input-group">
-                <textarea name="descripcion_actividad" rows="1" placeholder="Cual es el nombre de la actividad..." maxlength="100" oninput="updateCounter(this)"></textarea>
+                <textarea name="descripcion_actividad" rows="1" placeholder="¿Cuál es el nombre de la actividad...?" maxlength="100" oninput="updateCounter(this)"></textarea>
                 <span class="char-counter">0 / 100</span>
             </div>
 
@@ -199,35 +199,50 @@
                 <div>
                     <label>Lugar <span class="required-star">*</span></label>
                     <div class="input-group">
-                        <input type="text" name="lugar_espacio" placeholder="Donde Sera la Actividad..." maxlength="100" oninput="updateCounter(this)">
-                        <span class="char-counter">0 / 100</span>
+                        <div style="display:flex; align-items:center; gap:10px; margin-bottom:6px;">
+                            <label style="display:flex; align-items:center; gap:8px; font-weight:600;">
+                                <input type="checkbox" id="salida_terreno">
+                                Salida a terreno
+                            </label>
+                        </div>
+                        <select name="lugar_espacio" id="sala_select" style="padding:12px; margin:8px 0; border:1px solid var(--gris-borde); border-radius:5px; background:#fff;">
+                            <!-- Opciones generadas dinámicamente -->
+                        </select>
+                        <div id="detalle_salida_terreno_wrapper" style="display:none; margin-top:8px; padding:12px; border:1px solid #f0c36d; border-radius:8px; background:#fff7e6; color:#7a4a00;">
+                            <label for="detalle_salida_terreno" style="margin-top:0; font-size:0.72rem; color:#7a4a00; text-transform:uppercase;">Detalle de salida a terreno</label>
+                            <textarea id="detalle_salida_terreno" name="detalle_salida_terreno" rows="2" placeholder="Indica el lugar exacto, motivo y detalles de la salida a terreno..." maxlength="255" style="margin-top:8px; background:#fff; border-color:#f0c36d;"></textarea>
+                        </div>
+                        <span class="char-counter" id="sala_help">Selecciona una sala</span>
                     </div>
                 </div>
                 <div>
-                    <label>Capacidad <span class="required-star">*</span></label>
-                    <input type="number" id="cap" name="capacidad" placeholder="Ej: 50" min="1" value="1">
+                            <label>Participantes estimados <span class="required-star">*</span></label>
+                            <input type="number" id="participantes" name="participantes" placeholder="Ej: 25" min="1" value="1">
+                    
+                            <label style="margin-top:10px;">Capacidad de la sala seleccionada <span class="required-star">*</span></label>
+                            <input type="number" id="cap" name="capacidad" placeholder="Ej: 50" min="1" value="1" readonly>
                 </div>
             </div>
 
-            <label>Autoridad Invitada</label>
+            <label>Autoridad invitada</label>
             <div class="input-group">
-                <input type="text" name="autoridad_invitada" placeholder="Que Autoridad Fue Invitada..." maxlength="100" oninput="updateCounter(this)">
+                <input type="text" name="autoridad_invitada" placeholder="¿Qué autoridad fue invitada...?" maxlength="100" oninput="updateCounter(this)">
                 <span class="char-counter">0 / 100</span>
             </div>
 
-            <label>Responsable de la actividad <span class="required-star">*</span></label>
+            <label>Persona de contacto <span class="required-star">*</span></label>
             <div class="input-group">
                 <input type="text" name="responsable" placeholder="Nombre de la persona a cargo..." maxlength="100" oninput="updateCounter(this)">
                 <span class="char-counter">0 / 100</span>
             </div>
 
-            <label>Recursos Asociados (Económicos, Transporte, Espacios)</label>
+            <label>Recursos asociados (económicos, transporte, espacios)</label>
             <div class="input-group">
-                <textarea name="recursos_asociados" rows="2" placeholder="Que se Usara Para la Actividad..." maxlength="255" oninput="updateCounter(this)"></textarea>
+                <textarea name="recursos_asociados" rows="2" placeholder="Qué se usará para la actividad..." maxlength="255" oninput="updateCounter(this)"></textarea>
                 <span class="char-counter">0 / 255</span>
             </div>
 
-            <button type="submit" class="btn-submit">Publicar Actividad</button>
+            <button type="submit" class="btn-submit">Publicar actividad</button>
             <a href="/dashboard" class="btn-back">Volver al Cronograma</a>
         </form>
     </div>
@@ -278,22 +293,61 @@
             else if (v.length === 3) input.value = v.slice(0, 2) + ":0" + v.slice(2, 3);
         }
 
+        // Verificación de disponibilidad antes de enviar
+        async function verificarYEnviar() {
+            const hi = form.hora_inicio.value, hf = form.hora_fin.value;
+            if (hf.length < 5 || hf <= hi) {
+                Swal.fire({ title: 'Horario inválido', text: 'La hora de fin debe estar completa y ser posterior a la de inicio.',
+                            icon: 'error', confirmButtonColor: '#D12421' });
+                return;
+            }
+            const params = new URLSearchParams({ fecha: form.fecha.value, hora_inicio: hi, hora_fin: hf, lugar: form.lugar_espacio.value });
+            try {
+                const r = await fetch('/api/verificar-conflicto?' + params);
+                const { conflicto } = await r.json();
+                if (conflicto) {
+                    Swal.fire({
+                        title: 'Espacio ocupado',
+                        html: `<b>${conflicto.descripcion_actividad}</b> (${conflicto.nombre_organizacion})<br>usa ese lugar de ${conflicto.hora} a ${conflicto.hora_fin || 'fin del día'}.`,
+                        icon: 'warning', confirmButtonColor: '#D12421'
+                    });
+                    return;
+                }
+            } catch (err) {
+                console.warn('No se pudo verificar el conflicto', err); // el servidor valida igualmente
+            }
+            form.submit();
+        }
+
         // Validacion y envio
         const form = document.getElementById('formActividad');
+        const detalleSalidaWrapper = document.getElementById('detalle_salida_terreno_wrapper');
+        const detalleSalidaInput = document.getElementById('detalle_salida_terreno');
+
+        function toggleDetalleSalidaTerreno() {
+            const lugarSeleccionado = form.querySelector('[name="lugar_espacio"]').value;
+            const mostrar = lugarSeleccionado === 'Salida a terreno';
+            detalleSalidaWrapper.style.display = mostrar ? 'block' : 'none';
+            if (!mostrar) {
+                detalleSalidaInput.value = '';
+                detalleSalidaInput.classList.remove('input-error');
+            }
+        }
+
         form.addEventListener('submit', function(e) {
             e.preventDefault(); 
             const inputs = form.querySelectorAll('input, textarea');
             inputs.forEach(input => input.classList.remove('input-error'));
 
             const camposObligatorios = [
-                { id: 'nombre_organizacion', label: 'Organización Responsable' },
+                { id: 'nombre_organizacion', label: 'Jefe de carrera / organizador' },
                 { id: 'descripcion_actividad', label: 'Nombre de la Actividad' },
                 { id: 'fecha', label: 'Fecha' },
                 { id: 'hora_inicio', label: 'Hora de Inicio' },
                 { id: 'hora_fin', label: 'Hora de Fin' },
                 { id: 'lugar_espacio', label: 'Lugar' },
                 { id: 'capacidad', label: 'Capacidad' },
-                { id: 'responsable', label: 'Responsable de la actividad' }
+                { id: 'responsable', label: 'Persona de contacto' }
             ];
 
             let errores = [];
@@ -304,6 +358,12 @@
                     el.classList.add('input-error');
                 }
             });
+
+            const lugarSeleccionado = form.querySelector('[name="lugar_espacio"]').value;
+            if (lugarSeleccionado === 'Salida a terreno' && !detalleSalidaInput.value.trim()) {
+                errores.push('Detalle de salida a terreno');
+                detalleSalidaInput.classList.add('input-error');
+            }
 
             const hInicio = form.querySelector('[name="hora_inicio"]');
             if (hInicio.value && hInicio.value.length < 5) {
@@ -327,22 +387,190 @@
                     confirmButtonColor: '#D12421'
                 });
             } else {
-                form.submit();
+                verificarYEnviar();
             }
         });
+    </script>
+    <script>
+        // Filtrado de salas por capacidad
+        (function(){
+            const salas = {
+                "101": 20,
+                "103": 14,
+                "104": 30,
+                "105": 8,
+                "106": 20,
+                "107": 45,
+                "108": 45,
+                "109": 24,
+                "201": 40,
+                "202": 20,
+                "203": 50,
+                "205": 31,
+                "206": 28,
+                "207": 22,
+                "208": 29,
+                "209": 30,
+                "210": 14,
+                "211": 14,
+                "212": 14,
+                "Auditorio": 40,
+                "Laboratorio Comp 1": 32,
+                "Laboratorio Comp": 25,
+                "Sala Reuniones": 10,
+                "Biblioteca": 50
+            };
+
+            const salaLabels = {
+                "101": "Sala 101",
+                "102": "Sala 102",
+                "103": "Sala 103",
+                "104": "Sala 104",
+                "105": "Sala 105",
+                "106": "Sala 106",
+                "107": "Sala 107",
+                "108": "Sala 108",
+                "109": "Sala 109",
+                "201": "Sala 201",
+                "202": "Sala 202",
+                "203": "Sala 203",
+                "204": "Sala 204",
+                "205": "Sala 205",
+                "206": "Sala 206",
+                "207": "Sala 207",
+                "208": "Sala 208",
+                "209": "Sala 209",
+                "210": "Taller Enfermeria 1 (210)",
+                "211": "Taller Enfermeria 2 (211)",
+                "212": "Taller Enfermeria 2 (212)",
+                "Auditorio": "Auditorio",
+                "Laboratorio Comp 1": "Laboratorio Comp 1",
+                "Laboratorio Comp": "Laboratorio Comp",
+                "Sala Reuniones": "Sala Reuniones",
+                "Biblioteca": "Biblioteca"
+            };
+
+            const select = document.getElementById('sala_select');
+            const participantes = document.getElementById('participantes');
+            const capInput = document.getElementById('cap');
+            const salaHelp = document.getElementById('sala_help');
+            const salidaChk = document.getElementById('salida_terreno');
+
+            function populateOptions(minCapacity){
+                select.innerHTML = '';
+                const entries = Object.entries(salas);
+                const filtered = entries.filter(([name, cap]) => !minCapacity || cap >= minCapacity);
+
+                if (filtered.length === 0) {
+                    const opt = document.createElement('option');
+                    opt.value = '';
+                    opt.textContent = 'No hay salas disponibles para esa cantidad';
+                    opt.disabled = true;
+                    select.appendChild(opt);
+                    capInput.value = '';
+                    salaHelp.innerText = 'Sin salas disponibles';
+                    return;
+                }
+
+                const placeholder = document.createElement('option');
+                placeholder.value = '';
+                placeholder.textContent = 'Selecciona una sala...';
+                placeholder.selected = true;
+                placeholder.disabled = true;
+                select.appendChild(placeholder);
+
+                filtered.forEach(([name, cap]) => {
+                    const opt = document.createElement('option');
+                    opt.value = name;
+                    opt.textContent = `${salaLabels[name] || name}`;
+                    opt.dataset.capacidad = cap;
+                    select.appendChild(opt);
+                });
+
+                salaHelp.innerText = `${filtered.length} sala(s) disponible(s)`;
+            }
+
+            // Inicializar con todas las salas
+            populateOptions();
+
+            participantes.addEventListener('input', () => {
+                const n = parseInt(participantes.value, 10) || 0;
+                if (salidaChk && salidaChk.checked) {
+                    capInput.value = n || '';
+                    salaHelp.innerText = 'Salida a terreno seleccionada';
+                    return;
+                }
+                if (n < 1) {
+                    populateOptions();
+                } else {
+                    populateOptions(n);
+                }
+            });
+
+            // Salida a terreno checkbox behavior
+            if (salidaChk) {
+                salidaChk.addEventListener('change', () => {
+                    if (salidaChk.checked) {
+                        select.style.pointerEvents = 'none'; select.tabIndex = -1;
+                        select.innerHTML = '';
+                        const opt = document.createElement('option');
+                        opt.value = 'Salida a terreno';
+                        opt.textContent = 'Salida a terreno';
+                        opt.selected = true;
+                        select.appendChild(opt);
+                        const n = parseInt(participantes.value, 10) || '';
+                        capInput.value = n;
+                        salaHelp.innerText = 'Salida a terreno seleccionada';
+                        toggleDetalleSalidaTerreno();
+                    } else {
+                        select.style.pointerEvents = ''; select.tabIndex = 0;
+                        const n = parseInt(participantes.value, 10) || 0;
+                        if (n < 1) populateOptions(); else populateOptions(n);
+                        salaHelp.innerText = `${select.options.length - 1} sala(s) disponible(s)`;
+                        const sel = select.options[select.selectedIndex];
+                        capInput.value = sel ? sel.dataset.capacidad || '' : '';
+                        toggleDetalleSalidaTerreno();
+                    }
+                });
+            }
+
+            select.addEventListener('change', () => {
+                toggleDetalleSalidaTerreno();
+                const sel = select.options[select.selectedIndex];
+                const cap = sel ? sel.dataset.capacidad : '';
+                if (cap) capInput.value = cap;
+
+                // Mostrar recordatorio informativo al seleccionar la Biblioteca
+                try {
+                    const valor = sel ? sel.value : '';
+                    // Comprobamos por valor o por texto por si se usan etiquetas amigables
+                    const texto = sel ? sel.textContent || '' : '';
+                    if (valor === 'Biblioteca' || texto.includes('Biblioteca')) {
+                        Swal.fire({
+                            title: 'Información',
+                            html: '<p style="text-align: justify;">Recuerda que al programar una actividad en la biblioteca, debes realizar previamente la reserva correspondiente con el equipo de gestión del lugar.</p>',
+                            icon: 'info',
+                            confirmButtonText: 'Entendido',
+                            confirmButtonColor: '#D12421',
+                            allowOutsideClick: true
+                        });
+                    }
+                } catch (e) {
+                    // no bloquear si Swal no está disponible
+                    console.warn('No fue posible mostrar el recordatorio de Biblioteca', e);
+                }
+            });
+        })();
     </script>
         <script>
     // Bloque de inicio: Pop-up al cargar y configuración de fecha
     window.addEventListener('DOMContentLoaded', () => {
         // Mostrar el Pop-up de bienvenida/instrucciones
-        Swal.fire({
-            title: '¡Atención!',
-             html: '<p style="text-align: justify;"><%= mensaje %></p>',
-            icon: 'info',
-            confirmButtonText: 'Entendido',
-            confirmButtonColor: '#D12421',
-            allowOutsideClick: false 
-        });
+        const errorServidor = <%- JSON.stringify(typeof error !== 'undefined' ? error : null) %>;
+        Swal.fire(errorServidor
+            ? { title: 'No se pudo guardar', text: errorServidor, icon: 'error', confirmButtonColor: '#D12421' }
+            : { title: '¡Atención!', html: '<p style="text-align: justify;"><%= mensaje %></p>', icon: 'info',
+                confirmButtonText: 'Entendido', confirmButtonColor: '#D12421', allowOutsideClick: false });
 
         // Configuración de límites de fecha
         const fechaInput = document.getElementById('fecha_selector');

@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reserva de Salas | UCSC</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/salas/salas.css">
+</head>
+<body>
+  <div id="ucsc-salas-module" class="ucsc-salas-module">
+    <header class="ucsc-salas-header">
+      <div class="ucsc-salas-brand">
+        <button id="ucsc-salas-mobile-menu" class="ucsc-salas-icon-btn ucsc-salas-mobile-only" type="button" aria-label="Abrir navegación">☰</button>
+        <a href="/portal" aria-label="Volver al portal UCSC">
+          <img src="/img/Ucsc_logo.png" alt="UCSC">
+        </a>
+        <div>
+          <strong>Reserva de Salas</strong>
+          <span>Universidad Católica de la Santísima Concepción</span>
+        </div>
+      </div>
+      <div class="ucsc-salas-header-actions">
+        <label for="ucsc-salas-role">Perfil activo</label>
+        <select id="ucsc-salas-role" aria-label="Cambiar rol">
+          <option value="DOCENTE">Docente</option>
+          <option value="REVISOR">Revisor</option>
+          <option value="SOPORTE_ADMIN">Soporte / Admin</option>
+        </select>
+        <span class="ucsc-salas-user">Hola, <strong id="ucsc-salas-user-name"><%= userName %></strong></span>
+        <a class="ucsc-salas-header-link" href="/portal">Portal</a>
+        <a class="ucsc-salas-header-link ucsc-salas-header-link-primary" href="/dashboard">Actividades</a>
+        <a class="ucsc-salas-header-link" href="/logout">Cerrar sesión</a>
+      </div>
+    </header>
+
+    <div class="ucsc-salas-layout">
+      <aside id="ucsc-salas-sidebar" class="ucsc-salas-sidebar">
+        <button class="ucsc-salas-back" type="button" data-action="back">‹ Volver</button>
+        <nav id="ucsc-salas-nav" aria-label="Navegación de Reserva de Salas"></nav>
+        <div class="ucsc-salas-role-card"><span>Perfil activo</span><strong id="ucsc-salas-role-label">DOCENTE</strong></div>
+      </aside>
+
+      <main class="ucsc-salas-main">
+        <div class="ucsc-salas-page-head">
+          <div>
+            <nav class="ucsc-salas-breadcrumb" aria-label="Ruta"><span>Portal UCSC</span><b>/</b><span>Reserva de Salas</span></nav>
+            <h1 id="ucsc-salas-title">Calendario de Reserva de Salas</h1>
+            <p id="ucsc-salas-subtitle">Consulta disponibilidad y administra tus reservas académicas.</p>
+          </div>
+          <button id="ucsc-salas-new" class="ucsc-salas-primary" type="button">+ Agendar nueva reserva</button>
+        </div>
+
+        <section id="ucsc-salas-summary" class="ucsc-salas-summary" aria-label="Resumen"></section>
+
+        <section class="ucsc-salas-toolbar">
+          <div class="ucsc-salas-view-group" role="group" aria-label="Vista">
+            <button type="button" data-view="day">Día</button>
+            <button type="button" data-view="week" class="active">Semana</button>
+            <button type="button" data-view="month">Mes</button>
+          </div>
+          <div class="ucsc-salas-period">
+            <button type="button" data-period="prev" aria-label="Período anterior">‹</button>
+            <strong id="ucsc-salas-period-label">Nov 2026</strong>
+            <button type="button" data-period="next" aria-label="Período siguiente">›</button>
+          </div>
+          <button id="ucsc-salas-today" type="button">Hoy</button>
+          <input id="ucsc-salas-date" type="date" aria-label="Seleccionar fecha">
+          <select id="ucsc-salas-room-filter" aria-label="Filtrar sala"><option value="ALL">Todas las salas</option></select>
+          <select id="ucsc-salas-type-filter" aria-label="Filtrar tipo">
+            <option value="ALL">Todos los tipos</option>
+            <option value="Clase Regular">Clase regular</option>
+            <option value="Recuperación">Recuperación</option>
+            <option value="Evaluación">Evaluación</option>
+            <option value="Evento / Reunión">Reunión o evento</option>
+            <option value="Laboratorio">Laboratorio</option>
+          </select>
+        </section>
+
+        <section id="ucsc-salas-workspace" class="ucsc-salas-workspace"></section>
+      </main>
+    </div>
+
+    <div id="ucsc-salas-backdrop" class="ucsc-salas-backdrop" hidden></div>
+    <aside id="ucsc-salas-drawer" class="ucsc-salas-drawer" aria-label="Detalle de reserva">
+      <header><div><span id="ucsc-salas-detail-code"></span><h2 id="ucsc-salas-detail-title">Detalle</h2></div><button type="button" data-action="close-detail" aria-label="Cerrar">×</button></header>
+      <div id="ucsc-salas-detail-body"></div>
+    </aside>
+
+    <div id="ucsc-salas-modal" class="ucsc-salas-modal" hidden>
+      <section role="dialog" aria-modal="true" aria-labelledby="ucsc-salas-modal-title">
+        <header><h2 id="ucsc-salas-modal-title">Nueva reserva</h2><button type="button" data-action="close-modal" aria-label="Cerrar">×</button></header>
+        <form id="ucsc-salas-form">
+          <div class="ucsc-salas-form-grid">
+            <label>Fecha<input id="ucsc-salas-form-date" type="date" required></label>
+            <label>Sala<select id="ucsc-salas-form-room" required></select></label>
+            <label>Hora inicio<input id="ucsc-salas-form-start" type="time" min="08:00" max="20:00" required></label>
+            <label>Hora término<input id="ucsc-salas-form-end" type="time" min="08:00" max="20:00" required></label>
+            <label class="ucsc-salas-span-2">Actividad / asignatura<input id="ucsc-salas-form-title" type="text" maxlength="100" required></label>
+            <label>Tipo<select id="ucsc-salas-form-type"><option>Clase Regular</option><option>Recuperación</option><option>Evaluación</option><option>Evento / Reunión</option><option>Laboratorio</option></select></label>
+            <label>Capacidad<input id="ucsc-salas-form-capacity" type="number" min="5" max="300" value="35" required></label>
+            <label class="ucsc-salas-span-2">Equipamiento<input id="ucsc-salas-form-equipment" type="text" value="Proyector" placeholder="Proyector, sonido..."></label>
+            <label class="ucsc-salas-span-2">Justificación<textarea id="ucsc-salas-form-notes" rows="3"></textarea></label>
+          </div>
+          <p id="ucsc-salas-conflict" class="ucsc-salas-conflict" hidden></p>
+          <footer><button type="button" data-action="close-modal">Cancelar</button><button class="ucsc-salas-primary" type="submit">Guardar reserva</button></footer>
+        </form>
+      </section>
+    </div>
+
+    <div id="ucsc-salas-toast" class="ucsc-salas-toast" role="status" hidden></div>
+  </div>
+  <script src="/js/salas/salas.js"></script>
+</body>
+</html>

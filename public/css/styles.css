@@ -1,0 +1,16 @@
+/* Estilos personalizados para la aplicación */
+.site-title {
+    font-family: 'Montserrat', sans-serif;
+    font-size: 1.6rem;
+    font-weight: 700;
+    color: #D12421;
+    margin: 0 0 12px 0;
+    letter-spacing: 0.4px;
+}
+
+@media (min-width: 768px) {
+    .site-title { font-size: 2rem; }
+}
+
+/* Ajuste pequeño para mantener el espacio visual en el wrapper */
+.login-wrapper { padding-top: 20px; }
