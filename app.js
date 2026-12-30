@@ -78,7 +78,7 @@ function salaUsuarioEsRevisor(rut) {
 function salaReservasObtenerRol(rut, sesion, callback) {
     if (salaUsuarioEsRevisor(rut)) return callback('REVISOR');
     db.query(`SELECT 1 FROM SalaReservas_Roles WHERE rut = ? AND rol = 'SOPORTE_ADMIN' LIMIT 1`, [rut], (err, rows) => {
-        callback(!err && rows && rows.length ? 'SOPORTE_ADMIN' : 'LECTOR');
+        callback(!err && rows && rows.length ? 'SOPORTE_ADMIN' : 'DOCENTE');
     });
 }
 
@@ -96,6 +96,7 @@ const salaPermitirRoles = (...allowedRoles) => (req, res, next) => {
 
 const salaSoloSoporte = salaPermitirRoles('SOPORTE_ADMIN');
 const salaEscritura = salaPermitirRoles('REVISOR', 'SOPORTE_ADMIN');
+const salaPuedeSolicitar = salaPermitirRoles('DOCENTE', 'REVISOR', 'SOPORTE_ADMIN');
 
 function normalizarUbicacionSala(value) {
     return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -438,7 +439,7 @@ app.get(['/salas', '/salas/calendario'], authStep, (req, res) => {
             userName: req.session.nombre || req.session.rut || 'Usuario',
             userRut: req.session.rut,
             userRole: role,
-            canManageReservations: role === 'REVISOR' || role === 'SOPORTE_ADMIN'
+            canManageReservations: role === 'DOCENTE' || role === 'REVISOR' || role === 'SOPORTE_ADMIN'
         });
     });
 });
@@ -560,6 +561,75 @@ app.get('/api/salas/datos', authStep, (req, res) => {
     });
 });
 
+app.get('/api/salas/notificaciones', authStep, (req, res) => {
+    salaReservasObtenerRol(req.session.rut, req.session, role => {
+        const afterId = Math.max(0, Number.parseInt(req.query.afterId, 10) || 0);
+        db.query(`SELECT COALESCE(MAX(id),0) AS latestId FROM SalaReservas_Historial`, (maxErr, maxRows) => {
+            if (maxErr) return res.status(500).json({ error: 'No se pudieron consultar las notificaciones.' });
+            const latestId = Number(maxRows[0].latestId) || 0;
+            let scopeSql = '';
+            const params = [];
+            if (role === 'DOCENTE') {
+                scopeSql = 's.solicitante_rut = ? AND h.actor_rut <> ?';
+                params.push(req.session.rut, req.session.rut);
+            } else {
+                scopeSql = 'h.actor_rut <> ?';
+                params.push(req.session.rut);
+            }
+            let recentSql;
+            if (req.query.afterId === undefined) {
+                recentSql = `SELECT h.id AS notificationId, h.solicitud_id AS requestId,
+                                    s.external_id AS reservationId, s.titulo AS title,
+                                    s.sala_codigo AS room,
+                                    (SELECT COALESCE(c.nombre_display,rr.nombre) FROM SalaReservas_Salas rr
+                                     LEFT JOIN SalaReservas_ConfiguracionSalas c ON c.codigo=rr.codigo
+                                     WHERE rr.codigo=s.sala_codigo) AS roomName,
+                                    s.fecha AS date,
+                                    s.hora_inicio AS start, s.hora_fin AS end,
+                                    h.estado AS status, s.solicitante_nombre AS requester,
+                                    h.detalle AS detail, h.actor_nombre AS actor,
+                                    h.created_at AS createdAt
+                             FROM SalaReservas_Historial h
+                             JOIN SalaReservas_Solicitudes s ON s.id=h.solicitud_id
+                             WHERE ${scopeSql}
+                             ORDER BY h.id DESC LIMIT 20`;
+            } else {
+                recentSql = `SELECT h.id AS notificationId, h.solicitud_id AS requestId,
+                                    s.external_id AS reservationId, s.titulo AS title,
+                                    s.sala_codigo AS room,
+                                    (SELECT COALESCE(c.nombre_display,rr.nombre) FROM SalaReservas_Salas rr
+                                     LEFT JOIN SalaReservas_ConfiguracionSalas c ON c.codigo=rr.codigo
+                                     WHERE rr.codigo=s.sala_codigo) AS roomName,
+                                    s.fecha AS date,
+                                    s.hora_inicio AS start, s.hora_fin AS end,
+                                    h.estado AS status, s.solicitante_nombre AS requester,
+                                    h.detalle AS detail, h.actor_nombre AS actor,
+                                    h.created_at AS createdAt
+                             FROM SalaReservas_Historial h
+                             JOIN SalaReservas_Solicitudes s ON s.id=h.solicitud_id
+                             WHERE h.id > ? AND ${scopeSql}
+                             ORDER BY h.id ASC LIMIT 50`;
+                params.unshift(afterId);
+            }
+            db.query(recentSql, params, (eventsErr, rows) => {
+                if (eventsErr) return res.status(500).json({ error: 'No se pudieron cargar las notificaciones.' });
+                const notifications = (rows || []).map(item => ({
+                    ...item,
+                    notificationId: Number(item.notificationId),
+                    date: item.date instanceof Date ? item.date.toISOString().slice(0, 10) : String(item.date).slice(0, 10),
+                    start: String(item.start).slice(0, 5),
+                    end: String(item.end).slice(0, 5),
+                    createdAt: item.createdAt instanceof Date ? item.createdAt.toISOString() : item.createdAt
+                }));
+                const nextId = req.query.afterId !== undefined && notifications.length === 50
+                    ? notifications[notifications.length - 1].notificationId
+                    : latestId;
+                res.json({ role, latestId: nextId, notifications });
+            });
+        });
+    });
+});
+
 app.post('/api/salas/rol', authStep, (req, res) => {
     res.status(403).json({ error: 'El perfil se asigna desde la lista autorizada y no puede cambiarse desde la sesión.' });
 });
@@ -602,7 +672,7 @@ function generarFechasRecurrencia(fechaInicio, fechaTermino, frecuencia) {
     return { dates, frequency: frecuencia, endDate: fechaTermino };
 }
 
-app.post('/api/salas/reservas', authStep, salaEscritura, (req, res) => {
+app.post('/api/salas/reservas', authStep, salaPuedeSolicitar, (req, res) => {
     const { date, room, start, end, title, type, capacity, equipment, notes, recurrence, recurrenceFrequency, recurrenceEndDate } = req.body;
     if (!date || !room || !start || !end || !title) return res.status(400).json({ error: 'Datos incompletos' });
 
@@ -657,7 +727,7 @@ app.post('/api/salas/reservas', authStep, salaEscritura, (req, res) => {
                         return commit({ id: created[0].id, ids: created.map(item => item.id), status: created[0].status, recurrenceGroupId: groupId, occurrences: created.length }, 201);
                     }
                     const occurrenceDate = series.dates[index];
-                    const status = conflictDates.has(occurrenceDate) ? 'CONFLICT' : 'APPROVED';
+                    const status = conflictDates.has(occurrenceDate) ? 'CONFLICT' : (req.salasRole === 'DOCENTE' ? 'PENDING' : 'APPROVED');
                     const code = 'SOL-LOCAL-' + Date.now() + '-' + crypto.randomBytes(4).toString('hex');
                     connection.query(`INSERT INTO SalaReservas_Solicitudes
                         (external_id,sala_codigo,fecha,hora_inicio,hora_fin,titulo,tipo,estado,
@@ -674,7 +744,7 @@ app.post('/api/salas/reservas', authStep, salaEscritura, (req, res) => {
                             connection.query(`INSERT INTO SalaReservas_Historial
                                       (solicitud_id,estado,detalle,actor_rut,actor_nombre)
                                       VALUES (?,?,?,?,?)`,
-                                [result.insertId, status, groupId ? `Ocurrencia de serie ${groupId}` : 'Creada desde Reserva de Salas', req.session.rut, req.session.nombre || req.session.rut],
+                                [result.insertId, status, groupId ? `Ocurrencia de serie ${groupId}` : (req.salasRole === 'DOCENTE' ? 'Solicitud enviada desde Reserva de Salas' : 'Creada desde Reserva de Salas'), req.session.rut, req.session.nombre || req.session.rut],
                                 historyErr => {
                                     if (historyErr) return rollback(500, { error: 'No se pudo registrar el historial de la reserva.' });
                                     created.push({ id: code, status });
@@ -793,16 +863,30 @@ app.patch('/api/salas/reservas/:id/estado', authStep, salaEscritura, (req, res) 
     });
 });
 
-app.delete('/api/salas/reservas/:id', authStep, salaEscritura, (req, res) => {
-    const sql = req.salasRole === 'SOPORTE_ADMIN'
-        ? `DELETE FROM SalaReservas_Solicitudes WHERE external_id = ?`
-        : `DELETE FROM SalaReservas_Solicitudes WHERE external_id = ? AND solicitante_rut = ?`;
-    const params = req.salasRole === 'SOPORTE_ADMIN' ? [req.params.id] : [req.params.id, req.session.rut];
-    db.query(sql, params, (err, result) => {
-            if (err) return res.status(500).json({ error: 'No se pudo cancelar la reserva' });
-            if (!result.affectedRows) return res.status(403).json({ error: 'Solo el solicitante o soporte pueden cancelar' });
-            res.json({ ok: true });
+app.delete('/api/salas/reservas/:id', authStep, salaPuedeSolicitar, (req, res) => {
+    conTransaccionJson(res, (connection, rollback, commit) => {
+        connection.query(`SELECT * FROM SalaReservas_Solicitudes WHERE external_id=? FOR UPDATE`, [req.params.id], (lookupErr, rows) => {
+            if (lookupErr) return rollback(500, { error: 'No se pudo buscar la solicitud.' });
+            if (!rows.length) return rollback(404, { error: 'Reserva no encontrada.' });
+            const reservation = rows[0];
+            if (req.salasRole !== 'SOPORTE_ADMIN' && reservation.solicitante_rut !== req.session.rut) {
+                return rollback(403, { error: 'Solo puedes retirar tus propias solicitudes.' });
+            }
+            if (['REJECTED','PAST'].includes(reservation.estado)) {
+                return rollback(409, { error: 'La solicitud ya fue retirada o finalizada.' });
+            }
+            connection.query(`UPDATE SalaReservas_Solicitudes SET estado='REJECTED' WHERE id=?`, [reservation.id], updateErr => {
+                if (updateErr) return rollback(500, { error: 'No se pudo retirar la solicitud.' });
+                const detail = req.salasRole === 'SOPORTE_ADMIN' ? 'Reserva cancelada por soporte' : 'Solicitud retirada por quien la creó';
+                connection.query(`INSERT INTO SalaReservas_Historial
+                    (solicitud_id,estado,detalle,actor_rut,actor_nombre) VALUES (?,?,?,?,?)`,
+                    [reservation.id,'REJECTED',detail,req.session.rut,req.session.nombre||req.session.rut], historyErr => {
+                        if (historyErr) return rollback(500, { error: 'No se pudo registrar la acción en el historial.' });
+                        commit({ ok:true, id:reservation.external_id, status:'REJECTED' });
+                    });
+            });
         });
+    });
 });
 
 // --- VALIDACIÓN DE CONFLICTOS: SOLO ACTIVIDADES ---

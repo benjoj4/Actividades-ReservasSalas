@@ -44,6 +44,8 @@ Antes de iniciar la versión con recurrencias, ejecutar una vez `db/migrations/2
 
 - Las cuentas asociadas a `SOPORTE_ADMIN` en `SalaReservas_Roles` pueden administrar reservas, usuarios, estados y nombres visibles de salas. El rol de soporte no se puede otorgar desde el formulario de usuarios.
 - Solo las cuentas configuradas en `SALA_REVISOR_RUTS` reciben permisos de revisor y pueden crear reservas, editar sus ocurrencias y resolver solicitudes pendientes. Todas las demás cuentas tienen acceso de solo lectura. El servidor aplica la autorización en cada endpoint; no depende del navegador.
+- Las cuentas restantes usan el perfil `DOCENTE`: pueden crear solicitudes (incluidas las recurrentes), consultar la agenda completa y retirar únicamente sus propias solicitudes; no pueden aprobar ni editar reservas.
+- La campana consulta acciones recientes desde el historial cada 10 segundos. Docente ve cambios de sus propias solicitudes; Revisor y Soporte ven acciones de otras cuentas. El sonido se activa explícitamente desde el panel de notificaciones para respetar el bloqueo de audio automático del navegador.
 - Las reservas recurrentes permiten frecuencia diaria, semanal o mensual, con término inclusivo hasta un máximo de dos años y 366 ocurrencias. Si cualquier fecha de la nueva serie tiene conflicto, no se guarda ninguna ocurrencia. Al editar una serie, el cambio afecta solo la ocurrencia seleccionada; el resto de la serie permanece intacto.
 - Para cambiar nombres de salas, completar las filas de ejemplo de `db/migrations/plantilla_nombres_salas.sql` y ejecutarlas. Se conserva `SalaReservas_Salas.codigo`, que es la clave usada por las reservas históricas; los nombres nuevos se guardan como etiquetas de presentación.
 

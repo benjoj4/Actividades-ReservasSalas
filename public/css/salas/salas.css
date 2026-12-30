@@ -105,3 +105,18 @@
 .ucsc-salas-calendar-legend span { width:10px; height:10px; display:inline-block; border-radius:3px; }
 .ucsc-salas-calendar-legend .reservation-key { background:#c81e2b; margin-left:6px; }
 .ucsc-salas-calendar-legend .activity-key { background:#2563eb; margin-left:12px; }
+.ucsc-salas-notifications-wrap { position:relative; }
+.ucsc-salas-notifications-button { position:relative; display:grid; place-items:center; width:38px; height:38px; border:1px solid var(--ucsc-line); border-radius:10px; background:#fff; cursor:pointer; }
+.ucsc-salas-notifications-bell { font-size:17px; line-height:1; }
+.ucsc-salas-notifications-badge { position:absolute; top:-5px; right:-5px; min-width:17px; height:17px; padding:0 4px; display:grid; place-items:center; border-radius:999px; background:#dc2626; color:#fff; font-size:9px; font-weight:800; border:2px solid #fff; }
+.ucsc-salas-notifications-panel { position:absolute; z-index:90; top:48px; right:0; width:min(360px,calc(100vw - 28px)); max-height:430px; overflow:auto; background:#fff; border:1px solid var(--ucsc-line); border-radius:13px; box-shadow:0 14px 36px rgba(15,23,42,.18); }
+.ucsc-salas-notifications-panel>header { position:sticky; top:0; z-index:1; min-height:48px; height:auto; padding:10px 12px; display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid var(--ucsc-line); background:#fff; }
+.ucsc-salas-notifications-panel>header strong { font-size:13px; }
+.ucsc-salas-notifications-panel>header button { border:1px solid var(--ucsc-line); border-radius:7px; background:#f8fafc; color:#475569; padding:6px 8px; font-size:10px; font-weight:700; cursor:pointer; }
+.ucsc-salas-notification-item { display:block; width:100%; padding:11px 12px; border:0; border-bottom:1px solid #edf1f5; background:#fff; text-align:left; cursor:pointer; }
+.ucsc-salas-notification-item:hover { background:#f8fafc; }
+.ucsc-salas-notification-item strong,.ucsc-salas-notification-item span,.ucsc-salas-notification-item small { display:block; }
+.ucsc-salas-notification-item strong { color:#1e293b; font-size:11px; }
+.ucsc-salas-notification-item span { margin-top:3px; color:#475569; font-size:10px; line-height:1.4; }
+.ucsc-salas-notification-item small,.ucsc-salas-notifications-empty { margin-top:5px; color:#94a3b8; font-size:9px; }
+.ucsc-salas-notifications-empty { padding:12px; }

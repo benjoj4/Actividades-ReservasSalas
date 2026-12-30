@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/css/salas/salas.css">
+  <link rel="stylesheet" href="/css/salas/salas.css?v=docente-notificaciones-20261230">
 </head>
 <body>
   <div id="ucsc-salas-module" class="ucsc-salas-module">
@@ -25,13 +25,23 @@
       <div class="ucsc-salas-header-actions">
         <label for="ucsc-salas-role">Perfil</label>
         <select id="ucsc-salas-role" aria-label="Perfil" disabled>
+          <option value="DOCENTE" <%= userRole === 'DOCENTE' ? 'selected' : '' %>>Docente</option>
           <option value="REVISOR" <%= userRole === 'REVISOR' ? 'selected' : '' %>>Revisor</option>
           <option value="SOPORTE_ADMIN" <%= userRole === 'SOPORTE_ADMIN' ? 'selected' : '' %>>Soporte / Admin</option>
-          <option value="LECTOR" <%= userRole === 'LECTOR' ? 'selected' : '' %>>Solo lectura</option>
         </select>
         <span class="ucsc-salas-user">Hola, <strong id="ucsc-salas-user-name"><%= userName %></strong></span>
         <a class="ucsc-salas-header-link" href="/portal">Portal</a>
         <a class="ucsc-salas-header-link ucsc-salas-header-link-primary" href="/dashboard">Actividades</a>
+        <div class="ucsc-salas-notifications-wrap">
+          <button id="ucsc-salas-notifications-button" class="ucsc-salas-notifications-button" type="button" aria-label="Notificaciones" aria-expanded="false" aria-controls="ucsc-salas-notifications-panel">
+            <span class="ucsc-salas-notifications-bell" aria-hidden="true">🔔</span>
+            <span id="ucsc-salas-notifications-badge" class="ucsc-salas-notifications-badge" hidden>0</span>
+          </button>
+          <section id="ucsc-salas-notifications-panel" class="ucsc-salas-notifications-panel" aria-label="Notificaciones recientes" hidden>
+            <header><strong>Notificaciones</strong><button id="ucsc-salas-notification-sound" type="button" aria-pressed="false">Activar sonido</button></header>
+            <div id="ucsc-salas-notifications-list"><p class="ucsc-salas-notifications-empty">Cargando acciones recientes…</p></div>
+          </section>
+        </div>
         <a class="ucsc-salas-header-link" href="/logout">Cerrar sesión</a>
       </div>
     </header>
@@ -121,6 +131,6 @@
 
     <div id="ucsc-salas-toast" class="ucsc-salas-toast" role="status" hidden></div>
   </div>
-  <script src="/js/salas/salas.js"></script>
+  <script src="/js/salas/salas.js?v=docente-notificaciones-20261230"></script>
 </body>
 </html>
