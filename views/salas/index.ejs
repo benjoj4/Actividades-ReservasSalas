@@ -23,11 +23,11 @@
         </div>
       </div>
       <div class="ucsc-salas-header-actions">
-        <label for="ucsc-salas-role">Perfil activo</label>
-        <select id="ucsc-salas-role" aria-label="Cambiar rol">
-          <option value="DOCENTE">Docente</option>
-          <option value="REVISOR">Revisor</option>
-          <option value="SOPORTE_ADMIN">Soporte / Admin</option>
+        <label for="ucsc-salas-role">Perfil</label>
+        <select id="ucsc-salas-role" aria-label="Perfil" disabled>
+          <option value="REVISOR" <%= userRole === 'REVISOR' ? 'selected' : '' %>>Revisor</option>
+          <option value="SOPORTE_ADMIN" <%= userRole === 'SOPORTE_ADMIN' ? 'selected' : '' %>>Soporte / Admin</option>
+          <option value="LECTOR" <%= userRole === 'LECTOR' ? 'selected' : '' %>>Solo lectura</option>
         </select>
         <span class="ucsc-salas-user">Hola, <strong id="ucsc-salas-user-name"><%= userName %></strong></span>
         <a class="ucsc-salas-header-link" href="/portal">Portal</a>
@@ -47,13 +47,14 @@
         <div class="ucsc-salas-page-head">
           <div>
             <nav class="ucsc-salas-breadcrumb" aria-label="Ruta"><span>Portal UCSC</span><b>/</b><span>Reserva de Salas</span></nav>
-            <h1 id="ucsc-salas-title">Calendario de Reserva de Salas</h1>
-            <p id="ucsc-salas-subtitle">Consulta disponibilidad y administra tus reservas académicas.</p>
+            <h1 id="ucsc-salas-title">Agenda compartida · Actividades y Reservas</h1>
+            <p id="ucsc-salas-subtitle">Los eventos de ambos sistemas ocupan sus bloques horarios. Abre cada evento para ver su origen.</p>
           </div>
-          <button id="ucsc-salas-new" class="ucsc-salas-primary" type="button">+ Agendar nueva reserva</button>
+          <button id="ucsc-salas-new" class="ucsc-salas-primary" type="button" <%= canManageReservations ? '' : 'hidden' %>>+ Agendar nueva reserva</button>
         </div>
 
         <section id="ucsc-salas-summary" class="ucsc-salas-summary" aria-label="Resumen"></section>
+        <p class="ucsc-salas-calendar-legend"><span class="reservation-key"></span> Reservas de Salas <span class="activity-key"></span> Actividades</p>
 
         <section class="ucsc-salas-toolbar">
           <div class="ucsc-salas-view-group" role="group" aria-label="Vista">
@@ -102,9 +103,17 @@
             <label>Tipo<select id="ucsc-salas-form-type"><option>Clase Regular</option><option>Recuperación</option><option>Evaluación</option><option>Evento / Reunión</option><option>Laboratorio</option></select></label>
             <label>Capacidad<input id="ucsc-salas-form-capacity" type="number" min="5" max="300" value="35" required></label>
             <label class="ucsc-salas-span-2">Equipamiento<input id="ucsc-salas-form-equipment" type="text" value="Proyector" placeholder="Proyector, sonido..."></label>
+            <label class="ucsc-salas-span-2"><span><input id="ucsc-salas-form-recurrence" type="checkbox"> Reserva recurrente</span></label>
+            <label id="ucsc-salas-recurrence-frequency-wrap" hidden>Frecuencia<select id="ucsc-salas-form-frequency"><option value="WEEKLY">Semanal</option><option value="DAILY">Diaria</option><option value="MONTHLY">Mensual</option></select></label>
+            <label id="ucsc-salas-recurrence-end-wrap" hidden>Repetir hasta<input id="ucsc-salas-form-end-date" type="date"></label>
             <label class="ucsc-salas-span-2">Justificación<textarea id="ucsc-salas-form-notes" rows="3"></textarea></label>
           </div>
-          <p id="ucsc-salas-conflict" class="ucsc-salas-conflict" hidden></p>
+          <div class="ucsc-salas-activity-disclaimer" role="note">
+            <strong>Agenda compartida:</strong> las actividades del Sistema de Actividades también ocupan estos horarios.
+            Si una actividad coincide con la sala, fecha y horario elegidos, la reserva se marcará como conflicto y no podrá aprobarse hasta resolverlo.
+            En una reserva recurrente, cada fecha de la serie se valida antes de guardarla.
+          </div>
+          <p id="ucsc-salas-conflict" class="ucsc-salas-conflict" role="status" hidden></p>
           <footer><button type="button" data-action="close-modal">Cancelar</button><button class="ucsc-salas-primary" type="submit">Guardar reserva</button></footer>
         </form>
       </section>

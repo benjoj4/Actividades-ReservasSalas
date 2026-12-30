@@ -9,26 +9,27 @@ const ExcelJS = require('exceljs');
 const app = express();
 
 // --- CONFIGURACIÓN DE BASE DE DATOS ---
-const db = mysql.createConnection({
+const db = mysql.createPool({
     host: process.env.DB_HOST || 'localhost',
     socketPath: process.env.DB_SOCKET_PATH || '/var/run/mysqld/mysqld.sock',
     user: process.env.DB_USER || 'root',
     password: process.env.DB_PASSWORD,
-    database: process.env.DB_NAME || 'Actividades'
+    database: process.env.DB_NAME || 'Actividades',
+    waitForConnections: true,
+    connectionLimit: 10,
+    queueLimit: 0
 });
 
-let dbAvailable = false;
-db.connect((err) => {
+db.getConnection((err, connection) => {
     if (err) {
         console.error('MySQL no disponible:', err.code || err.message);
         return;
     }
-    dbAvailable = true;
+    connection.release();
     console.log('Conectado a la base de datos MySQL');
 });
 
 db.on('error', (err) => {
-    dbAvailable = false;
     console.error('Error de conexión MySQL:', err.code || err.message);
 });
 
@@ -62,6 +63,63 @@ const authStep = (req, res, next) => {
     res.header('Pragma', 'no-cache');
     next();
 };
+
+const REVIEWER_RUTS = new Set(
+    (process.env.SALA_REVISOR_RUTS || '16145668,19071950,12186068')
+        .split(',')
+        .map(rut => rut.replace(/[^0-9kK]/g, '').toUpperCase())
+        .filter(Boolean)
+);
+
+function salaUsuarioEsRevisor(rut) {
+    return REVIEWER_RUTS.has(String(rut || '').replace(/[^0-9kK]/g, '').toUpperCase());
+}
+
+function salaReservasObtenerRol(rut, sesion, callback) {
+    if (salaUsuarioEsRevisor(rut)) return callback('REVISOR');
+    db.query(`SELECT 1 FROM SalaReservas_Roles WHERE rut = ? AND rol = 'SOPORTE_ADMIN' LIMIT 1`, [rut], (err, rows) => {
+        callback(!err && rows && rows.length ? 'SOPORTE_ADMIN' : 'LECTOR');
+    });
+}
+
+function salaRolEscritura(rut, sesion, callback) {
+    salaReservasObtenerRol(rut, sesion, role => callback(role === 'REVISOR' || role === 'SOPORTE_ADMIN', role));
+}
+
+const salaPermitirRoles = (...allowedRoles) => (req, res, next) => {
+    salaReservasObtenerRol(req.session.rut, req.session, role => {
+        if (!allowedRoles.includes(role)) return res.status(403).json({ error: 'Tu perfil es de solo lectura.' });
+        req.salasRole = role;
+        next();
+    });
+};
+
+const salaSoloSoporte = salaPermitirRoles('SOPORTE_ADMIN');
+const salaEscritura = salaPermitirRoles('REVISOR', 'SOPORTE_ADMIN');
+
+function normalizarUbicacionSala(value) {
+    return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function actividadCoincideSala(lugar, sala) {
+    const place = normalizarUbicacionSala(lugar);
+    if (!place || !sala) return false;
+    const code = String(sala.codigo || sala.code || '');
+    const name = String(sala.nombre || sala.name || '');
+    const suffix = code.replace(/^CH-/i, '');
+    const aliases = [code, suffix, name, name.replace(/^sala\s*/i, '')];
+    if (code === 'CH-200') aliases.push('CH-AUD', 'Auditorio');
+    if (code === 'CH-110') aliases.push('CH-LA1', 'Laboratorio Comp 1', 'Laboratorio 1');
+    if (code === 'CH-111') aliases.push('CH-LA2', 'Laboratorio Comp', 'Laboratorio Comp 2');
+    if (code === 'CH-213') aliases.push('CH-108', '108', 'Sala 108');
+    const normalizedAliases = aliases.map(normalizarUbicacionSala).filter(Boolean);
+    if (normalizedAliases.includes(place)) return true;
+    const nameTokens = name.match(/\d{3}/g) || [];
+    const roomTokens = new Set([normalizarUbicacionSala(suffix), ...nameTokens.map(normalizarUbicacionSala)]);
+    const placeTokens = place.match(/\d{3}/g) || [];
+    if (placeTokens.some(token => roomTokens.has(normalizarUbicacionSala(token)))) return true;
+    return false;
+}
 
 // --- PORTAL COMPARTIDO Y ACCESO AISLADO POR SISTEMA ---
 app.get('/', (req, res) => res.redirect('/login'));
@@ -375,33 +433,58 @@ app.get('/logout', (req, res) => {
 
 // --- MÓDULO AISLADO: RESERVA DE SALAS UCSC ---
 app.get(['/salas', '/salas/calendario'], authStep, (req, res) => {
-    res.render('salas/index', {
-        userName: req.session.nombre || req.session.rut || 'Usuario',
-        userRut: req.session.rut
+    salaReservasObtenerRol(req.session.rut, req.session, role => {
+        res.render('salas/index', {
+            userName: req.session.nombre || req.session.rut || 'Usuario',
+            userRut: req.session.rut,
+            userRole: role,
+            canManageReservations: role === 'REVISOR' || role === 'SOPORTE_ADMIN'
+        });
     });
 });
 
 // --- API EXCLUSIVA: RESERVA DE SALAS ---
-function salaReservasObtenerRol(rut, sesion, callback) {
-    if (sesion && ['DOCENTE', 'REVISOR', 'SOPORTE_ADMIN'].includes(sesion.salasRole)) {
-        return callback(sesion.salasRole);
-    }
 
-    db.query(`SELECT rol FROM SalaReservas_Roles WHERE rut = ?
-              ORDER BY FIELD(rol,'SOPORTE_ADMIN','REVISOR','DOCENTE') LIMIT 1`, [rut], (err, rows) => {
-        if (err) return callback('DOCENTE');
-        callback(rows && rows[0] ? rows[0].rol : 'DOCENTE');
+function conTransaccionJson(res, callback) {
+    db.getConnection((connectionErr, connection) => {
+        if (connectionErr) return res.status(500).json({ error: 'No se pudo obtener conexión de base de datos.' });
+        connection.beginTransaction(transactionErr => {
+            if (transactionErr) {
+                connection.release();
+                return res.status(500).json({ error: 'No se pudo iniciar la operación.' });
+            }
+            const rollback = (status, payload) => connection.rollback(() => {
+                connection.release();
+                if (!res.headersSent) res.status(status).json(payload);
+            });
+            const commit = (payload, status = 200) => connection.commit(commitErr => {
+                if (commitErr) return connection.rollback(() => {
+                    connection.release();
+                    if (!res.headersSent) res.status(500).json({ error: 'No se pudo confirmar la operación.' });
+                });
+                connection.release();
+                if (!res.headersSent) res.status(status).json(payload);
+            });
+            callback(connection, rollback, commit);
+        });
     });
 }
 
 app.get('/api/salas/datos', authStep, (req, res) => {
-    const sqlRooms = `SELECT codigo AS code, nombre AS name, edificio AS building, capacidad AS capacity, estado AS status FROM SalaReservas_Salas ORDER BY codigo`;
+    const sqlRooms = `SELECT s.codigo AS code, COALESCE(c.nombre_display, s.nombre) AS name,
+                             s.edificio AS building, s.capacidad AS capacity, s.estado AS status
+                      FROM SalaReservas_Salas s
+                      LEFT JOIN SalaReservas_ConfiguracionSalas c ON c.codigo = s.codigo
+                      ORDER BY s.codigo`;
     const sqlReservations = `
         SELECT s.external_id AS id, s.fecha, s.hora_inicio AS start, s.hora_fin AS end,
                s.sala_codigo AS room, s.titulo AS title, s.tipo AS type, s.estado AS status,
                s.solicitante_nombre AS requester, s.unidad AS unit, s.capacidad AS capacity,
                s.equipamiento AS equipment, s.notas AS notes,
                s.aprobado_una_vez AS approvedOnce,
+               s.recurrence_group_id AS recurrenceGroupId,
+               s.recurrence_frequency AS recurrenceFrequency,
+               s.recurrence_end_date AS recurrenceEndDate,
                (s.solicitante_rut = ?) AS own
         FROM SalaReservas_Solicitudes s
         ORDER BY s.created_at DESC`;
@@ -411,21 +494,66 @@ app.get('/api/salas/datos', authStep, (req, res) => {
         db.query(sqlReservations, [req.session.rut], (errReservations, reservations) => {
             if (errReservations) return res.status(500).json({ error: 'No se pudieron cargar las reservas' });
 
+            const roomNames = new Map((rooms || []).map(room => [room.code, room.name]));
             const formatted = (reservations || []).map(r => ({
+                source: 'ROOM_RESERVATION',
+                sourceLabel: 'Sistema de Reservas de Salas',
                 ...r,
+                roomName: roomNames.get(r.room) || r.room,
                 own: Boolean(r.own),
-                approvedOnce: Boolean(r.aprobadoUnaVez),
+                approvedOnce: Boolean(r.approvedOnce),
                 date: r.fecha instanceof Date ? r.fecha.toISOString().slice(0, 10) : String(r.fecha).slice(0, 10),
+                recurrenceEndDate: r.recurrenceEndDate
+                    ? (r.recurrenceEndDate instanceof Date ? r.recurrenceEndDate.toISOString().slice(0, 10) : String(r.recurrenceEndDate).slice(0, 10))
+                    : null,
                 start: String(r.start).slice(0, 5),
                 end: String(r.end).slice(0, 5),
                 history: ['Registro obtenido desde MySQL']
             }));
 
-            salaReservasObtenerRol(req.session.rut, req.session, role => {
-                db.query(`SELECT rol FROM SalaReservas_Roles WHERE rut = ?
-                          ORDER BY FIELD(rol,'SOPORTE_ADMIN','REVISOR','DOCENTE') LIMIT 1`, [req.session.rut], (roleErr, roleRows) => {
-                    const realRole = roleRows && roleRows[0] ? roleRows[0].rol : 'DOCENTE';
-                    res.json({ rooms: rooms || [], reservations: formatted, role, realRole, canSwitchProfiles: realRole === 'SOPORTE_ADMIN' });
+            const activitySql = `SELECT a.id_actividad, a.fecha, a.hora AS start, a.hora_fin AS end,
+                                        a.lugar_espacio AS place, a.descripcion_actividad AS title,
+                                        a.responsable, a.autoridad_invitada, a.recursos_asociados,
+                                        o.nombre_organizacion AS organization, u.nombre AS requester
+                                 FROM Actividades a
+                                 LEFT JOIN Organizacion_Responsable o ON o.id_organizacion = a.id_organizacion
+                                 LEFT JOIN Usuario u ON u.rut = a.rut
+                                 ORDER BY a.fecha, a.hora`;
+            db.query(activitySql, (activityErr, activityRows) => {
+                if (activityErr) return res.status(500).json({ error: 'No se pudieron cargar las actividades compartidas.' });
+                const activities = [];
+                (activityRows || []).forEach(activity => {
+                    const date = activity.fecha instanceof Date ? activity.fecha.toISOString().slice(0, 10) : String(activity.fecha).slice(0, 10);
+                    const start = String(activity.start || '').slice(0, 5);
+                    const end = String(activity.end || '').slice(0, 5);
+                    const matchedRooms = (rooms || []).filter(room => actividadCoincideSala(activity.place, { codigo: room.code, nombre: room.name }));
+                    const destinations = matchedRooms.length ? matchedRooms : [{ code: 'OTHER', name: activity.place || 'Ubicación no especificada' }];
+                    destinations.forEach(room => activities.push({
+                        id: `ACT-${activity.id_actividad}-${room.code}`,
+                        activityId: activity.id_actividad,
+                        source: 'ACTIVITY',
+                        sourceLabel: 'Sistema de Actividades',
+                        date,
+                        start,
+                        end: end || '23:59',
+                        room: room.code,
+                        roomName: room.name,
+                        roomCodes: matchedRooms.map(item => item.code),
+                        title: activity.title || 'Actividad sin título',
+                        type: 'ACTIVITY',
+                        status: 'APPROVED',
+                        requester: activity.requester || activity.responsable || 'No informado',
+                        responsible: activity.responsable || 'No asignado',
+                        organization: activity.organization || 'Sin organización',
+                        place: activity.place || 'Ubicación no especificada',
+                        authority: activity.autoridad_invitada || '',
+                        resources: activity.recursos_asociados || '',
+                        own: false,
+                        history: []
+                    }));
+                });
+                salaReservasObtenerRol(req.session.rut, req.session, role => {
+                    res.json({ rooms: rooms || [], reservations: formatted, activities, role, realRole: role, canSwitchProfiles: false });
                 });
             });
         });
@@ -433,125 +561,246 @@ app.get('/api/salas/datos', authStep, (req, res) => {
 });
 
 app.post('/api/salas/rol', authStep, (req, res) => {
-    const role = req.body.role;
-    if (!['DOCENTE', 'REVISOR', 'SOPORTE_ADMIN'].includes(role)) {
-        return res.status(400).json({ error: 'Perfil no válido' });
-    }
-
-    db.query(`SELECT rol FROM SalaReservas_Roles WHERE rut = ?
-              ORDER BY FIELD(rol,'SOPORTE_ADMIN','REVISOR','DOCENTE') LIMIT 1`, [req.session.rut], (err, rows) => {
-        const realRole = rows && rows[0] ? rows[0].rol : 'DOCENTE';
-        if (realRole !== 'SOPORTE_ADMIN') {
-            req.session.salasRole = realRole;
-            return res.status(403).json({ error: 'Solo soporte puede cambiar de perfil', role: realRole });
-        }
-        req.session.salasRole = role;
-        res.json({ role, canSwitchProfiles: true });
-    });
+    res.status(403).json({ error: 'El perfil se asigna desde la lista autorizada y no puede cambiarse desde la sesión.' });
 });
 
-app.post('/api/salas/reservas', authStep, (req, res) => {
-    const { date, room, start, end, title, type, capacity, equipment, notes } = req.body;
+function generarFechasRecurrencia(fechaInicio, fechaTermino, frecuencia) {
+    const parseIso = value => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value || '')) return null;
+        const [year, month, day] = value.split('-').map(Number);
+        const date = new Date(Date.UTC(year, month - 1, day));
+        return date.toISOString().slice(0, 10) === value ? date : null;
+    };
+    const start = parseIso(fechaInicio);
+    const end = parseIso(fechaTermino);
+    if (!start) return { error: 'La fecha de inicio no es válida.' };
+    if (!frecuencia) return { dates: [fechaInicio], frequency: null, endDate: null };
+    if (!['DAILY', 'WEEKLY', 'MONTHLY'].includes(frecuencia) || !end || end <= start) {
+        return { error: 'Selecciona una frecuencia válida y una fecha de término posterior al inicio.' };
+    }
+    const maxEnd = new Date(start);
+    maxEnd.setUTCFullYear(maxEnd.getUTCFullYear() + 2);
+    if (end > maxEnd) return { error: 'La recurrencia no puede superar dos años.' };
+
+    const dates = [];
+    let current = new Date(start);
+    let monthOffset = 0;
+    const anchorDay = start.getUTCDate();
+    while (current <= end) {
+        dates.push(current.toISOString().slice(0, 10));
+        if (dates.length > 366) return { error: 'La serie supera el máximo de 366 ocurrencias.' };
+        if (frecuencia === 'DAILY') current.setUTCDate(current.getUTCDate() + 1);
+        if (frecuencia === 'WEEKLY') current.setUTCDate(current.getUTCDate() + 7);
+        if (frecuencia === 'MONTHLY') {
+            monthOffset++;
+            const nextMonth = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + monthOffset, 1));
+            const lastDay = new Date(Date.UTC(nextMonth.getUTCFullYear(), nextMonth.getUTCMonth() + 1, 0)).getUTCDate();
+            nextMonth.setUTCDate(Math.min(anchorDay, lastDay));
+            current = nextMonth;
+        }
+    }
+    return { dates, frequency: frecuencia, endDate: fechaTermino };
+}
+
+app.post('/api/salas/reservas', authStep, salaEscritura, (req, res) => {
+    const { date, room, start, end, title, type, capacity, equipment, notes, recurrence, recurrenceFrequency, recurrenceEndDate } = req.body;
     if (!date || !room || !start || !end || !title) return res.status(400).json({ error: 'Datos incompletos' });
 
+    const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
+    if (!timePattern.test(start) || !timePattern.test(end)) return res.status(400).json({ error: 'Horario inválido' });
     const minutes = value => { const [h, m] = value.split(':').map(Number); return h * 60 + m; };
     if (minutes(end) <= minutes(start)) return res.status(400).json({ error: 'Horario inválido' });
+    const series = generarFechasRecurrencia(date, recurrence ? recurrenceEndDate : null, recurrence ? recurrenceFrequency : null);
+    if (series.error) return res.status(400).json({ error: series.error });
 
-    db.query(`SELECT codigo, capacidad, estado FROM SalaReservas_Salas WHERE codigo = ?`, [room], (err, rooms) => {
-        if (err || !rooms.length) return res.status(400).json({ error: 'Sala no encontrada' });
+    conTransaccionJson(res, (connection, rollback, commit) => {
+        connection.query(`SELECT s.codigo, s.capacidad, s.estado,
+                     COALESCE((SELECT c.nombre_display FROM SalaReservas_ConfiguracionSalas c WHERE c.codigo=s.codigo),s.nombre) AS nombre
+                  FROM SalaReservas_Salas s WHERE s.codigo = ? FOR UPDATE`, [room], (err, rooms) => {
+        if (err || !rooms.length) return rollback(400, { error: 'Sala no encontrada' });
 
         const conflictSql = `
-            SELECT external_id, titulo
+            SELECT external_id, titulo, fecha
             FROM SalaReservas_Solicitudes
-            WHERE sala_codigo = ? AND fecha = ?
+            WHERE sala_codigo = ? AND fecha IN (?)
               AND estado IN ('APPROVED','PROGRESS','PENDING','CONFLICT')
               AND hora_inicio < ? AND hora_fin > ?`;
 
-        db.query(conflictSql, [room, date, end, start], (conflictErr, conflicts) => {
-            if (conflictErr) return res.status(500).json({ error: 'No se pudo verificar disponibilidad' });
+        connection.query(conflictSql, [room, series.dates, end, start], (conflictErr, conflicts) => {
+            if (conflictErr) return rollback(500, { error: 'No se pudo verificar disponibilidad' });
+            connection.query(`SELECT a.id_actividad, a.fecha, a.hora AS start,
+                                     COALESCE(a.hora_fin,'23:59') AS end,
+                                     a.descripcion_actividad AS title, a.lugar_espacio AS place
+                              FROM Actividades a
+                              WHERE DATE(a.fecha) IN (?) AND a.hora < ? AND COALESCE(a.hora_fin,'23:59') > ?`,
+                [series.dates, end, start], (activityErr, activityRows) => {
+            if (activityErr) return rollback(500, { error: 'No se pudo verificar disponibilidad con Actividades.' });
+            const activityConflicts = (activityRows || []).filter(activity => actividadCoincideSala(activity.place, rooms[0]));
+            if (series.frequency && (conflicts.length || activityConflicts.length)) {
+                return rollback(409, {
+                    error: 'No se creó la serie porque una o más repeticiones chocan con eventos de alguno de los sistemas.',
+                    conflicts: [
+                        ...conflicts.map(item => ({ id: item.external_id, title: item.titulo, source: 'Reserva de Salas' })),
+                        ...activityConflicts.map(item => ({ id: `ACT-${item.id_actividad}`, title: item.title, source: 'Actividades' }))
+                    ]
+                });
+            }
 
             salaReservasObtenerRol(req.session.rut, req.session, role => {
-                const status = conflicts.length ? 'CONFLICT' : (role === 'DOCENTE' ? 'PENDING' : 'APPROVED');
-                const code = 'SOL-LOCAL-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+                const conflictDates = new Set([...(conflicts || []), ...activityConflicts].map(item => item.fecha instanceof Date
+                    ? item.fecha.toISOString().slice(0, 10)
+                    : String(item.fecha).slice(0, 10)));
+                const groupId = series.frequency ? crypto.randomUUID() : null;
+                const created = [];
+                const saveOccurrence = index => {
+                    if (index >= series.dates.length) {
+                        return commit({ id: created[0].id, ids: created.map(item => item.id), status: created[0].status, recurrenceGroupId: groupId, occurrences: created.length }, 201);
+                    }
+                    const occurrenceDate = series.dates[index];
+                    const status = conflictDates.has(occurrenceDate) ? 'CONFLICT' : 'APPROVED';
+                    const code = 'SOL-LOCAL-' + Date.now() + '-' + crypto.randomBytes(4).toString('hex');
+                    connection.query(`INSERT INTO SalaReservas_Solicitudes
+                        (external_id,sala_codigo,fecha,hora_inicio,hora_fin,titulo,tipo,estado,
+                         solicitante_rut,solicitante_nombre,unidad,capacidad,equipamiento,notas,creado_por_rut,
+                         recurrence_group_id,recurrence_frequency,recurrence_end_date)
+                        VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+                        [code, room, occurrenceDate, start, end, title, type || 'Clase Regular', status,
+                         req.session.rut, req.session.nombre || req.session.rut,
+                         'Sede Chillán', Number(capacity) || rooms[0].capacidad,
+                         equipment || 'Estándar', notes || 'Sin observaciones.', req.session.rut,
+                         groupId, series.frequency, series.endDate],
+                        (insertErr, result) => {
+                            if (insertErr) return rollback(500, { error: 'No se pudo crear la serie de reservas.' });
+                            connection.query(`INSERT INTO SalaReservas_Historial
+                                      (solicitud_id,estado,detalle,actor_rut,actor_nombre)
+                                      VALUES (?,?,?,?,?)`,
+                                [result.insertId, status, groupId ? `Ocurrencia de serie ${groupId}` : 'Creada desde Reserva de Salas', req.session.rut, req.session.nombre || req.session.rut],
+                                historyErr => {
+                                    if (historyErr) return rollback(500, { error: 'No se pudo registrar el historial de la reserva.' });
+                                    created.push({ id: code, status });
+                                    saveOccurrence(index + 1);
+                                });
+                        });
+                };
+                saveOccurrence(0);
+            });
+            });
+        });
+    });
+    });
+});
 
-                db.query(`INSERT INTO SalaReservas_Solicitudes
-                    (external_id,sala_codigo,fecha,hora_inicio,hora_fin,titulo,tipo,estado,
-                     solicitante_rut,solicitante_nombre,unidad,capacidad,equipamiento,notas,creado_por_rut)
-                    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-                    [code, room, date, start, end, title, type || 'Clase Regular', status,
-                     req.session.rut, req.session.nombre || req.session.rut,
-                     'Sede Chillán', Number(capacity) || rooms[0].capacidad,
-                     equipment || 'Estándar', notes || 'Sin observaciones.', req.session.rut],
-                    (insertErr, result) => {
-                        if (insertErr) return res.status(500).json({ error: 'No se pudo crear la reserva' });
-                        db.query(`INSERT INTO SalaReservas_Historial
-                                  (solicitud_id,estado,detalle,actor_rut,actor_nombre)
-                                  VALUES (?,?,?,?,?)`,
-                            [result.insertId, status, 'Creada desde Reserva de Salas', req.session.rut, req.session.nombre || req.session.rut]);
-                        res.status(201).json({ id: code, status });
+app.patch('/api/salas/reservas/:id', authStep, salaEscritura, (req, res) => {
+    const { date, room, start, end, title, type, capacity, equipment, notes } = req.body;
+    const validDate = generarFechasRecurrencia(date, null, null);
+    const timePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
+    if (validDate.error || !room || !title || !timePattern.test(start || '') || !timePattern.test(end || '') || end <= start) {
+        return res.status(400).json({ error: 'Completa fecha, sala, actividad y un horario válido.' });
+    }
+
+    conTransaccionJson(res, (connection, rollback, commit) => {
+        connection.query(`SELECT * FROM SalaReservas_Solicitudes WHERE external_id = ? FOR UPDATE`, [req.params.id], (selectErr, rows) => {
+            if (selectErr || !rows.length) return rollback(404, { error: 'Reserva no encontrada.' });
+            const current = rows[0];
+                 connection.query(`SELECT s.codigo, s.capacidad,
+                              COALESCE((SELECT c.nombre_display FROM SalaReservas_ConfiguracionSalas c WHERE c.codigo=s.codigo),s.nombre) AS nombre
+                          FROM SalaReservas_Salas s WHERE s.codigo = ? FOR UPDATE`, [room], (roomErr, rooms) => {
+                if (roomErr || !rooms.length) return rollback(400, { error: 'Sala no encontrada.' });
+                connection.query(`SELECT external_id, titulo FROM SalaReservas_Solicitudes
+                          WHERE sala_codigo = ? AND fecha = ? AND external_id <> ?
+                            AND estado IN ('APPROVED','PROGRESS','PENDING','CONFLICT')
+                            AND hora_inicio < ? AND hora_fin > ?`,
+                    [room, date, current.external_id, end, start], (conflictErr, conflicts) => {
+                        if (conflictErr) return rollback(500, { error: 'No se pudo verificar disponibilidad.' });
+                        connection.query(`SELECT a.id_actividad, a.descripcion_actividad AS title, a.lugar_espacio AS place
+                                          FROM Actividades a WHERE DATE(a.fecha)=? AND a.hora < ?
+                                            AND COALESCE(a.hora_fin,'23:59') > ?`,
+                            [date, end, start], (activityErr, activityRows) => {
+                        if (activityErr) return rollback(500, { error: 'No se pudo verificar disponibilidad con Actividades.' });
+                        const activityConflicts = (activityRows || []).filter(activity => actividadCoincideSala(activity.place, rooms[0]));
+                        if (conflicts.length || activityConflicts.length) return rollback(409, { error: 'Existe un conflicto de horario en reservas o actividades.' });
+                        connection.query(`UPDATE SalaReservas_Solicitudes
+                                  SET sala_codigo=?, fecha=?, hora_inicio=?, hora_fin=?, titulo=?, tipo=?,
+                                      capacidad=?, equipamiento=?, notas=?
+                                  WHERE id=?`,
+                            [room, date, start, end, title, type || current.tipo,
+                             Number(capacity) || rooms[0].capacidad, equipment || 'Estándar', notes || '', current.id], updateErr => {
+                                if (updateErr) return rollback(500, { error: 'No se pudo actualizar la reserva.' });
+                                connection.query(`INSERT INTO SalaReservas_Historial
+                                          (solicitud_id,estado,detalle,actor_rut,actor_nombre)
+                                          VALUES (?,?,?,?,?)`,
+                                    [current.id, current.estado, 'Se editó esta ocurrencia desde Reserva de Salas', req.session.rut, req.session.nombre || req.session.rut], historyErr => {
+                                        if (historyErr) return rollback(500, { error: 'No se pudo registrar el historial.' });
+                                        commit({ id: current.external_id, status: current.estado, recurrenceGroupId: current.recurrence_group_id || null });
+                                    });
+                            });
+                        });
                     });
             });
         });
     });
 });
 
-app.patch('/api/salas/reservas/:id/estado', authStep, (req, res) => {
+app.patch('/api/salas/reservas/:id/estado', authStep, salaEscritura, (req, res) => {
     const { status } = req.body;
     if (!['APPROVED', 'REJECTED', 'PENDING'].includes(status)) return res.status(400).json({ error: 'Estado inválido' });
 
-    salaReservasObtenerRol(req.session.rut, req.session, role => {
-        if (role === 'DOCENTE') return res.status(403).json({ error: 'No tienes permisos para moderar' });
-
-        db.query(`SELECT * FROM SalaReservas_Solicitudes WHERE external_id = ?`, [req.params.id], (err, rows) => {
-            if (err || !rows.length) return res.status(404).json({ error: 'Reserva no encontrada' });
-            const r = rows[0];
-
-            if (role === 'REVISOR' && !['PENDING', 'CONFLICT'].includes(r.estado)) {
-                return res.status(403).json({ error: 'Esta solicitud ya fue resuelta' });
+    conTransaccionJson(res, (connection, rollback, commit) => {
+        connection.query(`SELECT * FROM SalaReservas_Solicitudes WHERE external_id = ? FOR UPDATE`, [req.params.id], (err, rows) => {
+            if (err || !rows.length) return rollback(404, { error: 'Reserva no encontrada' });
+            const reservation = rows[0];
+            if (req.salasRole === 'REVISOR' && !['PENDING', 'CONFLICT'].includes(reservation.estado)) {
+                return rollback(403, { error: 'Esta solicitud ya fue resuelta' });
             }
-
-            if (status === 'APPROVED') {
-                if (r.aprobado_una_vez || r.estado === 'APPROVED') {
-                    return res.status(409).json({ error: 'La reserva ya fue aprobada una vez' });
-                }
-
-                db.query(`SELECT id FROM SalaReservas_Solicitudes
-                          WHERE sala_codigo = ? AND fecha = ? AND estado IN ('APPROVED','PROGRESS')
-                            AND external_id <> ? AND hora_inicio < ? AND hora_fin > ?`,
-                    [r.sala_codigo, r.fecha, r.external_id, r.hora_fin, r.hora_inicio],
-                    (conflictErr, conflicts) => {
-                        if (conflictErr) return res.status(500).json({ error: 'Error al verificar conflicto' });
-                        if (conflicts.length) return res.status(409).json({ error: 'Existe conflicto horario' });
-                        resolverEstadoReserva(r, status, role, req.session, res);
+                 connection.query(`SELECT s.codigo,
+                              COALESCE((SELECT c.nombre_display FROM SalaReservas_ConfiguracionSalas c WHERE c.codigo=s.codigo),s.nombre) AS nombre
+                          FROM SalaReservas_Salas s WHERE s.codigo = ? FOR UPDATE`, [reservation.sala_codigo], (roomErr, roomRows) => {
+                if (roomErr) return rollback(500, { error: 'No se pudo bloquear la sala para revisar el horario.' });
+                const update = () => connection.query(`UPDATE SalaReservas_Solicitudes
+                    SET estado = ?, aprobado_una_vez = aprobado_una_vez OR ? WHERE id = ?`,
+                    [status, status === 'APPROVED', reservation.id], updateErr => {
+                        if (updateErr) return rollback(500, { error: 'No se pudo actualizar la reserva' });
+                        connection.query(`INSERT INTO SalaReservas_Historial
+                            (solicitud_id,estado,detalle,actor_rut,actor_nombre) VALUES (?,?,?,?,?)`,
+                            [reservation.id, status, `Resuelto por ${req.salasRole}`, req.session.rut, req.session.nombre || req.session.rut], historyErr => {
+                                if (historyErr) return rollback(500, { error: 'No se pudo guardar el historial.' });
+                                commit({ id: reservation.external_id, status });
+                            });
                     });
-                return;
-            }
-
-            resolverEstadoReserva(r, status, role, req.session, res);
+                if (status !== 'APPROVED') return update();
+                if (req.salasRole !== 'SOPORTE_ADMIN' && (reservation.aprobado_una_vez || reservation.estado === 'APPROVED')) {
+                    return rollback(409, { error: 'La reserva ya fue aprobada una vez' });
+                }
+                connection.query(`SELECT a.id_actividad, a.lugar_espacio AS place FROM Actividades a
+                    WHERE DATE(a.fecha)=? AND a.hora < ? AND COALESCE(a.hora_fin,'23:59') > ?`,
+                    [reservation.fecha, reservation.hora_fin, reservation.hora_inicio], (activityErr, activityRows) => {
+                    if (activityErr) return rollback(500, { error: 'No se pudo verificar conflictos con Actividades.' });
+                    if ((activityRows || []).some(activity => actividadCoincideSala(activity.place, roomRows[0]))) {
+                        return rollback(409, { error: 'Existe conflicto con una actividad del sistema de Actividades.' });
+                    }
+                connection.query(`SELECT id FROM SalaReservas_Solicitudes
+                    WHERE sala_codigo = ? AND fecha = ? AND estado IN ('APPROVED','PROGRESS')
+                      AND external_id <> ? AND hora_inicio < ? AND hora_fin > ?`,
+                    [reservation.sala_codigo, reservation.fecha, reservation.external_id, reservation.hora_fin, reservation.hora_inicio],
+                    (conflictErr, conflicts) => {
+                        if (conflictErr) return rollback(500, { error: 'Error al verificar conflicto' });
+                        if (conflicts.length) return rollback(409, { error: 'Existe conflicto horario' });
+                        update();
+                    });
+                    });
+            });
         });
     });
 });
 
-function resolverEstadoReserva(reserva, nuevoEstado, rol, sesion, res) {
-    db.query(`UPDATE SalaReservas_Solicitudes
-              SET estado = ?, aprobado_una_vez = aprobado_una_vez OR ?
-              WHERE id = ?`,
-        [nuevoEstado, nuevoEstado === 'APPROVED', reserva.id], err => {
-            if (err) return res.status(500).json({ error: 'No se pudo actualizar la reserva' });
-            db.query(`INSERT INTO SalaReservas_Historial
-                      (solicitud_id,estado,detalle,actor_rut,actor_nombre)
-                      VALUES (?,?,?,?,?)`,
-                [reserva.id, nuevoEstado, 'Resuelto por ' + rol, sesion.rut, sesion.nombre || sesion.rut]);
-            res.json({ id: reserva.external_id, status: nuevoEstado });
-        });
-}
-
-app.delete('/api/salas/reservas/:id', authStep, (req, res) => {
-    db.query(`DELETE FROM SalaReservas_Solicitudes
-              WHERE external_id = ? AND solicitante_rut = ?`,
-        [req.params.id, req.session.rut], (err, result) => {
+app.delete('/api/salas/reservas/:id', authStep, salaEscritura, (req, res) => {
+    const sql = req.salasRole === 'SOPORTE_ADMIN'
+        ? `DELETE FROM SalaReservas_Solicitudes WHERE external_id = ?`
+        : `DELETE FROM SalaReservas_Solicitudes WHERE external_id = ? AND solicitante_rut = ?`;
+    const params = req.salasRole === 'SOPORTE_ADMIN' ? [req.params.id] : [req.params.id, req.session.rut];
+    db.query(sql, params, (err, result) => {
             if (err) return res.status(500).json({ error: 'No se pudo cancelar la reserva' });
-            if (!result.affectedRows) return res.status(403).json({ error: 'Solo el solicitante puede cancelar' });
+            if (!result.affectedRows) return res.status(403).json({ error: 'Solo el solicitante o soporte pueden cancelar' });
             res.json({ ok: true });
         });
 });
@@ -591,7 +840,31 @@ function actividadValidarHorario(fecha, horaInicio, horaFin, lugar, excluirId, c
 
     db.query(sql, params, (err, rows) => {
         if (err) return callback(err);
-        callback(null, rows && rows.length ? rows[0] : null);
+        if (rows && rows.length) return callback(null, rows[0]);
+
+        const reservationSql = `SELECT r.external_id, r.titulo, r.hora_inicio AS hora, r.hora_fin,
+                                       s.codigo, COALESCE(c.nombre_display,s.nombre) AS nombre_sala
+                                FROM SalaReservas_Solicitudes r
+                                JOIN SalaReservas_Salas s ON s.codigo=r.sala_codigo
+                                LEFT JOIN SalaReservas_ConfiguracionSalas c ON c.codigo=s.codigo
+                                WHERE r.fecha=? AND r.estado IN ('APPROVED','PROGRESS','PENDING','CONFLICT')
+                                  AND r.hora_inicio < ? AND r.hora_fin > ?
+                                ORDER BY r.hora_inicio LIMIT 50`;
+        db.query(reservationSql, [fecha, horaFin, horaInicio], (reservationErr, reservations) => {
+            if (reservationErr) return callback(reservationErr);
+            const conflict = (reservations || []).find(reservation => actividadCoincideSala(lugar, {
+                codigo: reservation.codigo,
+                nombre: reservation.nombre_sala
+            }));
+            if (!conflict) return callback(null, null);
+            callback(null, {
+                descripcion_actividad: conflict.titulo,
+                hora: String(conflict.hora).slice(0, 5),
+                hora_fin: String(conflict.hora_fin).slice(0, 5),
+                nombre_organizacion: 'Sistema de Reservas de Salas',
+                source: 'ROOM_RESERVATION'
+            });
+        });
     });
 }
 
@@ -608,70 +881,49 @@ app.get('/api/verificar-conflicto', authStep, (req, res) => {
     });
 });
 
-app.get('/api/salas/usuarios', authStep, (req, res) => {
-    db.query(`SELECT rol FROM SalaReservas_Roles WHERE rut = ?
-              ORDER BY FIELD(rol,'SOPORTE_ADMIN','REVISOR','DOCENTE') LIMIT 1`, [req.session.rut], (err, rows) => {
-        const realRole = rows && rows[0] ? rows[0].rol : 'DOCENTE';
-        if (realRole !== 'SOPORTE_ADMIN') return res.status(403).json({ error: 'Solo soporte puede gestionar usuarios' });
-
-        db.query(`SELECT u.rut, u.nombre, u.correo, u.tipo,
-                         (SELECT rol FROM SalaReservas_Roles r WHERE r.rut = u.rut
-                          ORDER BY FIELD(r.rol,'SOPORTE_ADMIN','REVISOR','DOCENTE') LIMIT 1) AS rol
-                  FROM Usuario u
-                  ORDER BY u.nombre, u.rut`, (listErr, users) => {
-            if (listErr) return res.status(500).json({ error: 'No se pudieron cargar los usuarios' });
-            res.json({ users: users || [] });
-        });
+app.get('/api/salas/usuarios', authStep, salaSoloSoporte, (req, res) => {
+    db.query(`SELECT u.rut, u.nombre, u.correo, u.tipo,
+                     (SELECT r.rol FROM SalaReservas_Roles r WHERE r.rut = u.rut
+                      ORDER BY FIELD(r.rol,'SOPORTE_ADMIN','REVISOR','DOCENTE') LIMIT 1) AS rol
+              FROM Usuario u ORDER BY u.nombre, u.rut`, (err, users) => {
+        if (err) return res.status(500).json({ error: 'No se pudieron cargar los usuarios.' });
+        res.json({ users: users || [] });
     });
 });
 
-app.post('/api/salas/usuarios', authStep, (req, res) => {
+app.post('/api/salas/usuarios', authStep, salaSoloSoporte, (req, res) => {
     const rut = String(req.body.rut || '').replace(/[^0-9kK]/g, '').slice(0, 12);
     const nombre = String(req.body.nombre || '').trim().slice(0, 50);
     const contrasena = String(req.body.contrasena || '').trim().slice(0, 12);
     const correo = String(req.body.correo || '').trim().slice(0, 100);
-    const role = req.body.role;
-
-    if (!rut || !nombre) return res.status(400).json({ error: 'RUT y nombre son obligatorios' });
-    if (!/^[0-9]{1,11}[0-9kK]?$/.test(rut) || !['DOCENTE', 'REVISOR', 'SOPORTE_ADMIN'].includes(role)) {
-        return res.status(400).json({ error: 'RUT o rol no válido' });
+    if (!rut || !nombre || !/^[0-9]{1,11}[0-9kK]?$/.test(rut)) {
+        return res.status(400).json({ error: 'RUT y nombre válidos son obligatorios.' });
     }
+    const assignedRole = salaUsuarioEsRevisor(rut) ? 'REVISOR' : 'DOCENTE';
 
-    db.query(`SELECT rol FROM SalaReservas_Roles WHERE rut = ?
-              ORDER BY FIELD(rol,'SOPORTE_ADMIN','REVISOR','DOCENTE') LIMIT 1`, [req.session.rut], (err, rows) => {
-        const realRole = rows && rows[0] ? rows[0].rol : 'DOCENTE';
-        if (realRole !== 'SOPORTE_ADMIN') return res.status(403).json({ error: 'Solo soporte puede gestionar usuarios' });
-
-        db.beginTransaction(transactionErr => {
-            if (transactionErr) return res.status(500).json({ error: 'No se pudo iniciar la operación' });
-
-            db.query('SELECT rut FROM Usuario WHERE rut = ?', [rut], (existsErr, existing) => {
-                if (existsErr) return db.rollback(() => res.status(500).json({ error: 'No se pudo verificar el usuario' }));
-                if (!existing.length && !contrasena) {
-                    return db.rollback(() => res.status(400).json({ error: 'La contraseña es obligatoria para usuarios nuevos' }));
-                }
-
-                const saveSql = existing.length && !contrasena
-                    ? `UPDATE Usuario SET nombre=?, correo=?, tipo='A' WHERE rut=?`
-                    : `INSERT INTO Usuario (rut, contrasena, nombre, correo, tipo)
-                       VALUES (?, ?, ?, ?, 'A')
-                       ON DUPLICATE KEY UPDATE contrasena=VALUES(contrasena), nombre=VALUES(nombre), correo=VALUES(correo)`;
-                const saveParams = existing.length && !contrasena
-                    ? [nombre, correo || null, rut]
-                    : [rut, contrasena, nombre, correo || null];
-
-                db.query(saveSql, saveParams, userErr => {
-                    if (userErr) return db.rollback(() => res.status(500).json({ error: 'No se pudo guardar el usuario' }));
-
-                    db.query('DELETE FROM SalaReservas_Roles WHERE rut = ?', [rut], deleteErr => {
-                        if (deleteErr) return db.rollback(() => res.status(500).json({ error: 'No se pudo actualizar el rol' }));
-
-                        db.query('INSERT INTO SalaReservas_Roles (rut, rol) VALUES (?, ?)', [rut, role], roleErr => {
-                            if (roleErr) return db.rollback(() => res.status(500).json({ error: 'No se pudo asignar el rol' }));
-                            db.commit(commitErr => {
-                                if (commitErr) return db.rollback(() => res.status(500).json({ error: 'No se pudo confirmar el usuario' }));
-                                res.status(201).json({ ok: true, rut, role });
-                            });
+    conTransaccionJson(res, (connection, rollback, commit) => {
+        connection.query(`SELECT rut FROM Usuario WHERE rut = ?`, [rut], (lookupErr, existing) => {
+            if (lookupErr) return rollback(500, { error: 'No se pudo verificar el usuario.' });
+            if (!existing.length && !contrasena) return rollback(400, { error: 'La contraseña es obligatoria para usuarios nuevos.' });
+            const saveSql = existing.length && !contrasena
+                ? `UPDATE Usuario SET nombre=?, correo=? WHERE rut=?`
+                : `INSERT INTO Usuario (rut,contrasena,nombre,correo,tipo) VALUES (?,?,?,?,'A')
+                   ON DUPLICATE KEY UPDATE contrasena=VALUES(contrasena),nombre=VALUES(nombre),correo=VALUES(correo)`;
+            const saveParams = existing.length && !contrasena
+                ? [nombre, correo || null, rut]
+                : [rut, contrasena, nombre, correo || null];
+            connection.query(saveSql, saveParams, saveErr => {
+                if (saveErr) return rollback(500, { error: 'No se pudo guardar el usuario.' });
+                connection.query(`SELECT 1 FROM SalaReservas_Roles WHERE rut=? AND rol='SOPORTE_ADMIN' LIMIT 1`, [rut], (supportErr, supportRows) => {
+                    if (supportErr) return rollback(500, { error: 'No se pudo verificar el perfil administrativo.' });
+                    if (supportRows.length) {
+                        return commit({ ok: true, rut, role: 'SOPORTE_ADMIN' });
+                    }
+                    connection.query(`DELETE FROM SalaReservas_Roles WHERE rut=?`, [rut], deleteErr => {
+                        if (deleteErr) return rollback(500, { error: 'No se pudo actualizar el perfil.' });
+                        connection.query(`INSERT INTO SalaReservas_Roles (rut,rol) VALUES (?,?)`, [rut, assignedRole], roleErr => {
+                            if (roleErr) return rollback(500, { error: 'No se pudo guardar el perfil.' });
+                            commit({ ok: true, rut, role: assignedRole }, existing.length ? 200 : 201);
                         });
                     });
                 });
@@ -680,29 +932,31 @@ app.post('/api/salas/usuarios', authStep, (req, res) => {
     });
 });
 
-app.post('/api/salas/salas', authStep, (req, res) => {
+app.post('/api/salas/salas', authStep, salaSoloSoporte, (req, res) => {
     const rooms = Array.isArray(req.body) ? req.body : (req.body.rooms || []);
-    if (!rooms.length) return res.status(400).json({ error: 'Datos de salas incompletos' });
-
-    db.query(`SELECT rol FROM SalaReservas_Roles WHERE rut = ?
-              ORDER BY FIELD(rol,'SOPORTE_ADMIN','REVISOR','DOCENTE') LIMIT 1`, [req.session.rut], (err, rows) => {
-        const realRole = rows && rows[0] ? rows[0].rol : 'DOCENTE';
-        if (realRole !== 'SOPORTE_ADMIN') return res.status(403).json({ error: 'Solo soporte puede cambiar estados de sala' });
-
-        let pending = rooms.length;
-        let failed = false;
-        rooms.forEach(room => {
-            if (failed) return;
+    if (!rooms.length) return res.status(400).json({ error: 'Datos de salas incompletos.' });
+    conTransaccionJson(res, (connection, rollback, commit) => {
+        let index = 0;
+        const saveNext = () => {
+            if (index >= rooms.length) return commit({ ok: true });
+            const room = rooms[index++];
+            if (!room || !room.code) return rollback(400, { error: 'Código de sala inválido.' });
             const status = room.status === 'MAINTENANCE' ? 'MAINTENANCE' : 'AVAILABLE';
-            db.query('UPDATE SalaReservas_Salas SET estado = ? WHERE codigo = ?', [status, room.code], updateErr => {
-                pending--;
-                if (updateErr) failed = true;
-                if (pending === 0) {
-                    if (failed) return res.status(500).json({ error: 'No se pudo actualizar alguna sala' });
-                    res.json({ ok: true });
-                }
+            connection.query(`SELECT codigo FROM SalaReservas_Salas WHERE codigo=?`, [room.code], (lookupErr, matches) => {
+                if (lookupErr || !matches.length) return rollback(400, { error: 'No se encontró una sala para actualizar.' });
+                connection.query(`UPDATE SalaReservas_Salas SET estado=? WHERE codigo=?`, [status, room.code], updateErr => {
+                    if (updateErr) return rollback(500, { error: 'No se pudo actualizar el estado de sala.' });
+                    const name = String(room.name || '').trim().slice(0, 120);
+                    if (!name) return saveNext();
+                    connection.query(`INSERT INTO SalaReservas_ConfiguracionSalas (codigo,nombre_display) VALUES (?,?)
+                              ON DUPLICATE KEY UPDATE nombre_display=VALUES(nombre_display)`, [room.code, name], nameErr => {
+                        if (nameErr) return rollback(500, { error: 'No se pudo actualizar el nombre visible de la sala.' });
+                        saveNext();
+                    });
+                });
             });
-        });
+        };
+        saveNext();
     });
 });
 

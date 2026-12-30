@@ -715,6 +715,16 @@ body {
     background: #ffe4e6;
 }
 
+.calendar-event-reservation {
+    border-left-color: #2563eb;
+    background: #eff6ff;
+    color: #1e3a8a;
+}
+
+.calendar-event-reservation:hover { background:#dbeafe; }
+.calendar-event-reservation strong { color:#1d4ed8; }
+.activity-origin-label { margin:0 0 12px; padding:7px 10px; border-radius:8px; background:#e0f2fe; color:#075985; font-size:11px; font-weight:700; }
+
 .calendar-event strong {
     display: block;
     color: #b42318;
@@ -808,6 +818,14 @@ body {
     min-height: 48px;
     margin: 3px 5px;
 }
+    .shared-reservations-panel { background:#fff; border:1px solid #e0e0e0; border-radius:12px; padding:18px 22px; margin-top:18px; max-height:260px; overflow:auto; }
+    .shared-reservations-panel header { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+    .shared-reservations-panel h2 { margin:0; font-size:1rem; color:#333; }
+    .shared-reservations-panel a { color:#D12421; font-size:.8rem; font-weight:700; }
+    #shared-room-reservations { display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:8px; margin-top:12px; }
+    .shared-room-reservation { display:flex; flex-direction:column; gap:4px; padding:10px 12px; border-left:4px solid #D12421; background:#fafafa; border-radius:7px; font-size:.78rem; }
+    .shared-room-reservation span { color:#555; }
+    .shared-room-reservation small { color:#64748b; font-weight:700; }
     </style>
 </head>
 <body>
@@ -875,6 +893,14 @@ body {
                     <div id="activityCalendarGrid" class="activity-calendar-grid"></div>
                 </section>
 
+                <section class="shared-reservations-panel" aria-labelledby="shared-reservations-title">
+                    <header>
+                        <h2 id="shared-reservations-title">Reservas de salas compartidas</h2>
+                        <a href="/salas">Abrir calendario de salas</a>
+                    </header>
+                    <div id="shared-room-reservations" aria-live="polite"><p>Cargando reservas...</p></div>
+                </section>
+
                 <div class="activities-list" id="activitiesContainer">
                     <% 
                         const mesesEspanol = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
@@ -925,6 +951,7 @@ body {
         <div class="modal-content">
             <h2>Gestionar Actividad</h2>
             <form action="/actualizar" method="POST" id="formCRUD">
+                <p class="activity-origin-label">Origen: Sistema de Actividades</p>
                 <input type="hidden" name="id_actividad" id="edit_id">
                 <label class="info-label-modal">Creado por</label>
                 <input type="text" id="edit_rut" class="input-readonly" readonly>
@@ -1132,10 +1159,10 @@ body {
 
         // Mismas salas que en crear-actividad.ejs
         const SALAS = {
-            "101": 20, "103": 14, "104": 30, "105": 8, "106": 20, "107": 45, "108": 45, "109": 24,
+            "101": 20, "103": 14, "104": 30, "105": 8, "106": 20, "107": 45, "CH-213": 45, "109": 24,
             "201": 40, "202": 20, "203": 50, "205": 31, "206": 28, "207": 22, "208": 29, "209": 30,
             "210": 14, "211": 14, "212": 14,
-            "Auditorio": 40, "Laboratorio Comp 1": 32, "Laboratorio Comp": 25,
+            "CH-200": 40, "CH-110": 32, "CH-111": 25,
             "Sala Reuniones": 10, "Biblioteca": 50
         };
         const SALA_LABELS = {
@@ -1146,7 +1173,7 @@ body {
             "105": "Sala 105",
             "106": "Sala 106",
             "107": "Sala 107",
-            "108": "Sala 108",
+            "CH-213": "Sala 213",
             "109": "Sala 109",
             "201": "Sala 201",
             "202": "Sala 202",
@@ -1160,9 +1187,9 @@ body {
             "210": "Taller Enfermeria 1 (210)",
             "211": "Taller Enfermeria 2 (211)",
             "212": "Taller Enfermeria 2 (212)",
-            "Auditorio": "Auditorio",
-            "Laboratorio Comp 1": "Laboratorio Comp 1",
-            "Laboratorio Comp": "Laboratorio Comp",
+            "CH-200": "CH-200 · Auditorium",
+            "CH-110": "CH-110 · Laboratorio de Computación 1",
+            "CH-111": "CH-111 · Laboratorio de Computación 2",
             "Sala Reuniones": "Sala Reuniones",
             "Biblioteca": "Biblioteca"
         };
@@ -1311,6 +1338,7 @@ body {
 
         // Funcionalidad del calendario interactivo
         let calendarView = 'month';
+        let sharedRoomEvents = [];
         let calendarDate = new Date(today.getFullYear(), today.getMonth(), today.getDate());
 
         const calendarNames = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
@@ -1328,30 +1356,59 @@ body {
 
         function getCalendarActivities() {
             const term = normalizarTexto(searchInput.value);
-            return [...document.querySelectorAll('.activity-card')].filter(card => {
+            const activities = [...document.querySelectorAll('.activity-card')].filter(card => {
                 if (term && !normalizarTexto(card.innerText).includes(term)) return false;
                 if (calendarView === 'month') {
                     return card.dataset.year === String(calendarDate.getFullYear()) &&
                            card.dataset.month === String(calendarDate.getMonth());
                 }
                 return true;
+            }).map(card => ({
+                source: 'ACTIVITY', element: card, date: card.dataset.fecha, time: card.dataset.hora,
+                title: card.querySelector('.activity-title')?.textContent || '', place: card.dataset.lugar || '',
+                sourceLabel: 'Sistema de Actividades'
+            }));
+            const bookings = sharedRoomEvents.filter(event => {
+                if (term && !normalizarTexto(`${event.title} ${event.roomName} ${event.requester}`).includes(term)) return false;
+                if (calendarView === 'month') {
+                    const [year, month] = event.date.split('-');
+                    return Number(year) === calendarDate.getFullYear() && Number(month) - 1 === calendarDate.getMonth();
+                }
+                return true;
             });
+            return [...activities, ...bookings];
         }
 
-        function makeCalendarEvent(card) {
+        function makeCalendarEvent(item) {
             const event = document.createElement('button');
             event.type = 'button';
-            event.className = 'calendar-event';
+            event.className = `calendar-event ${item.source === 'ROOM_RESERVATION' ? 'calendar-event-reservation' : 'calendar-event-activity'}`;
             const time = document.createElement('strong');
-            time.textContent = card.dataset.hora || 'PD';
+            time.textContent = item.time || item.start || 'PD';
             const title = document.createElement('span');
-            title.textContent = card.querySelector('.activity-title')?.textContent || '';
+            title.textContent = item.title || '';
             const location = document.createElement('small');
-            location.textContent = card.dataset.lugar || '';
+            location.textContent = `${item.place || item.roomName || item.room || ''} · ${item.sourceLabel}`;
             event.append(time, title, location);
-            event.addEventListener('click', () => card.click());
+            if (item.source === 'ROOM_RESERVATION') {
+                event.addEventListener('click', () => Swal.fire({
+                    title: item.title,
+                    text: `Origen: Sistema de Reservas de Salas · ${item.date} · ${item.start}–${item.end} · ${item.roomName || item.room} · Solicitante: ${item.requester} · Estado: ${item.status}`,
+                    confirmButtonText: 'Abrir detalle en Reservas',
+                    showCancelButton: true,
+                    cancelButtonText: 'Cerrar',
+                    confirmButtonColor: '#D12421'
+                }).then(result => { if (result.isConfirmed) window.location.href = `/salas?reservation=${encodeURIComponent(item.id)}`; }));
+            } else {
+                event.addEventListener('click', () => item.element.click());
+            }
             return event;
         }
+
+        window.addEventListener('shared-reservations-updated', event => {
+            sharedRoomEvents = event.detail || [];
+            if (!document.getElementById('activityCalendar').hidden) renderActivityCalendar();
+        });
 
         function renderMonthCalendar() {
             const year = calendarDate.getFullYear();
@@ -1370,7 +1427,7 @@ body {
                 day.className = 'calendar-month-day' + (date.getMonth() !== month ? ' outside' : '');
                 day.innerHTML = `<span class="calendar-day-number ${iso === isoLocalDate(today) ? 'today' : ''}">${date.getDate()}</span>`;
 
-                getCalendarActivities().filter(card => card.dataset.fecha === iso).forEach(card => day.appendChild(makeCalendarEvent(card)));
+                getCalendarActivities().filter(item => item.date === iso).forEach(item => day.appendChild(makeCalendarEvent(item)));
                 body.appendChild(day);
             }
             grid.appendChild(body);
@@ -1404,8 +1461,8 @@ body {
                     const iso = isoLocalDate(date);
                     const slot = document.createElement('div');
                     slot.className = 'calendar-slot';
-                    getCalendarActivities().filter(card => card.dataset.fecha === iso && card.dataset.hora && card.dataset.hora.startsWith(`${String(hour).padStart(2, '0')}:`)).forEach(card => {
-                        const event = makeCalendarEvent(card);
+                    getCalendarActivities().filter(item => item.date === iso && (item.time || item.start) && (item.time || item.start).startsWith(`${String(hour).padStart(2, '0')}:`)).forEach(item => {
+                        const event = makeCalendarEvent(item);
                         event.className += ' calendar-week-event';
                         slot.appendChild(event);
                     });
@@ -1428,8 +1485,8 @@ body {
                 row.className = 'calendar-day-row';
                 row.innerHTML = `<div class="calendar-hour">${String(hour).padStart(2, '0')}:00</div><div class="calendar-slot"></div>`;
                 const slot = row.lastElementChild;
-                getCalendarActivities().filter(card => card.dataset.fecha === iso && card.dataset.hora && card.dataset.hora.startsWith(`${String(hour).padStart(2, '0')}:`)).forEach(card => {
-                    const event = makeCalendarEvent(card);
+                getCalendarActivities().filter(item => item.date === iso && (item.time || item.start) && (item.time || item.start).startsWith(`${String(hour).padStart(2, '0')}:`)).forEach(item => {
+                    const event = makeCalendarEvent(item);
                     event.className += ' calendar-day-event';
                     slot.appendChild(event);
                 });
@@ -1509,5 +1566,6 @@ body {
 
         document.getElementById('calendarDate').value = isoLocalDate(calendarDate);
     </script>
+    <script src="/js/reservas-compartidas.js"></script>
 </body>
 </html>
